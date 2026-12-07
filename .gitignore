@@ -1,0 +1,17 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Existing local backups
+exportToHTML/
+
+# PyCharm IDE Settings
+.idea/
+
+# Large Telemetry & Local Cache Files
+*.ibt
+*.pkl
+*.html
