@@ -1,0 +1,124 @@
+{
+  "Test": [
+    {
+      "stint_number": 1,
+      "driver_id": 100001,
+      "driver_name": "Guacho",
+      "window": "00:00:00 -> 01:14:53",
+      "laps": 32,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.422,
+      "lap_time": "2:20.394",
+      "pit_fuel": "Start 110.0L",
+      "change_tires": false
+    },
+    {
+      "stint_number": 2,
+      "driver_id": 100001,
+      "driver_name": "Guacho",
+      "window": "01:14:53 -> 02:29:21",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:21.537",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": false
+    },
+    {
+      "stint_number": 3,
+      "driver_id": 100001,
+      "driver_name": "Guacho",
+      "window": "02:29:21 -> 03:45:33",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:24.867",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 4,
+      "driver_id": 100002,
+      "driver_name": "Co-Veteran",
+      "window": "03:45:33 -> 04:59:40",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.211",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 5,
+      "driver_id": 100002,
+      "driver_name": "Co-Veteran",
+      "window": "04:59:40 -> 06:13:47",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.211",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 6,
+      "driver_id": 100003,
+      "driver_name": "Rookie 1",
+      "window": "06:13:47 -> 07:28:10",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.711",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 7,
+      "driver_id": 100001,
+      "driver_name": "Guacho",
+      "window": "07:28:10 -> 08:42:13",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.061",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 8,
+      "driver_id": 100002,
+      "driver_name": "Co-Veteran",
+      "window": "08:42:13 -> 09:56:20",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.211",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 9,
+      "driver_id": 100002,
+      "driver_name": "Co-Veteran",
+      "window": "09:56:20 -> 11:10:28",
+      "laps": 31,
+      "start_fuel_l": 110,
+      "burn_per_lap": 3.532,
+      "lap_time": "2:20.211",
+      "pit_fuel": "+109.5L -> 110.0L",
+      "change_tires": true
+    },
+    {
+      "stint_number": 10,
+      "driver_id": 100003,
+      "driver_name": "Rookie 1",
+      "window": "11:10:28 -> 12:01:08",
+      "laps": 21,
+      "start_fuel_l": 88.8,
+      "burn_per_lap": 3.634,
+      "lap_time": "2:20.384",
+      "pit_fuel": "+88.3L -> 88.8L",
+      "change_tires": true
+    }
+  ]
+}

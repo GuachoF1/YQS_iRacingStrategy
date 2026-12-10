@@ -26,6 +26,7 @@ def _serialize_strategies_for_web(top_strategies):
 
             stints_data.append({
                 "stint": f"Stint {st.stint_number}",
+                "driver": st.driver_name,
                 "window": f"{format_hms(start_t)} → {format_hms(end_t)}",
                 "laps": f"L{start_lap}–L{end_lap} ({st.laps}L)",
                 "fuel_burn": f"{burn_per_lap:.3f} L/lap (-{st.fuel_save_target_l:.3f})",
@@ -95,7 +96,7 @@ def open_side_by_side_stint_dashboard(top_strategies):
       </div>
       <table>
         <thead>
-          <tr><th>Stint</th><th>Race Clock</th><th>Lap Span</th><th>Fuel / Lap</th><th>Target Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
+          <tr><th>Stint</th><th>Driver</th><th>Race Clock</th><th>Lap Span</th><th>Fuel / Lap</th><th>Target Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
         </thead>
         <tbody id="bodyA"></tbody>
       </table>
@@ -107,7 +108,7 @@ def open_side_by_side_stint_dashboard(top_strategies):
       </div>
       <table>
         <thead>
-          <tr><th>Stint</th><th>Race Clock</th><th>Lap Span</th><th>Fuel / Lap</th><th>Target Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
+          <tr><th>Stint</th><th>Driver</th><th>Race Clock</th><th>Lap Span</th><th>Fuel / Lap</th><th>Target Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
         </thead>
         <tbody id="bodyB"></tbody>
       </table>
@@ -142,6 +143,7 @@ function renderSide(idx, headerId, metaId, bodyId) {{
   tbody.innerHTML = s.stints.map(st => `
     <tr>
       <td><strong>${{st.stint}}</strong></td>
+      <td><strong>${{st.driver}}</strong></td>
       <td>${{st.window}}</td>
       <td>${{st.laps}}</td>
       <td>${{st.fuel_burn}}</td>

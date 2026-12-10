@@ -1,14 +1,14 @@
-from dataclasses import dataclass
-from typing import Optional
+import json
+import os
+from dataclasses import dataclass, field
+from typing import List, Optional
+from driver_roster import DriverEntry
 
 
 @dataclass
 class CarTrackProfile:
-    # Profile Metadata
     name: str
     cache_file: str
-
-    # --- USER-CONFIGURABLE TELEMETRY & RACE PARAMETERS ---
     IBT_FILE_PATH: str
     RACE_DURATION_MIN: float
     TANK_CAPACITY_L: float
@@ -19,72 +19,56 @@ class CarTrackProfile:
     TIRES_CONCURRENT_WITH_FUEL: bool
     MAX_STINT_LAPS_TIRES: Optional[int]
     TARGET_FUEL_SAVE_PER_LAP: float
-
-    # --- USER-CONFIGURABLE COASTING DECELERATION PHYSICS ---
     ROLLING_DECEL: float
     DRAG_COEFF: float
-
-    # --- USER-CONFIGURABLE PACE, TIRE & FUEL-WEIGHT PARAMETERS ---
     MAX_LICO_TARGET_L: float = 0.60
     OUTLAP_WARMUP_PENALTY_S: float = 1.2
     TIRE_DEG_LINEAR_S_PER_LAP: float = 0.035
     TIRE_CLIFF_LAP: int = 45
     TIRE_CLIFF_EXTRA_S_PER_LAP: float = 0.08
     FUEL_WEIGHT_PENALTY_S_PER_L: float = 0.0035
-
-    # --- USER-CONFIGURABLE ENVIRONMENT HOOKS ---
     REF_TRACK_TEMP_C: float = 28.0
     CURRENT_TRACK_TEMP_C: float = 28.0
     TEMP_SENSITIVITY_S_PER_C: float = 0.0
     WEATHER_PACE_MULTIPLIER: float = 1.0
+    DRIVER_SWAP_TIME_S: float = 15.0
+    TEAM_ROSTER: List[DriverEntry] = field(default_factory=list)
 
-PROFILES = {
-    "spa_12h_992_cup": CarTrackProfile(
-        name="12h of Spa — Porsche 992 GT3 Cup",
-        cache_file="cache_spa_992cup.pkl",
-        IBT_FILE_PATH="C:/Users/Guacho/Documents/iRacing/telemetry/porsche9922cup_spa 2024 combined 2026-11-28 20-53-35.ibt",
-        RACE_DURATION_MIN=12 * 60,
-        TANK_CAPACITY_L=110.0,
-        RESERVE_FUEL_L=0.5,
-        PIT_LANE_LOSS_S=37.0,
-        REFUEL_RATE_LPS=2.5,
-        TIRE_CHANGE_TIME_S=20.0,
-        TIRES_CONCURRENT_WITH_FUEL=False,
-        MAX_STINT_LAPS_TIRES=65,
-        TARGET_FUEL_SAVE_PER_LAP=0.35,
-        MAX_LICO_TARGET_L=0.60,
-        ROLLING_DECEL=0.34622,
-        DRAG_COEFF=0.0005628,
-        OUTLAP_WARMUP_PENALTY_S=1.2,
-        TIRE_DEG_LINEAR_S_PER_LAP=0.035,
-        TIRE_CLIFF_LAP=45,
-        TIRE_CLIFF_EXTRA_S_PER_LAP=0.08,
-        FUEL_WEIGHT_PENALTY_S_PER_L=0.0035,
-    ),
-    "daytona_24h_p217_lmp2": CarTrackProfile(
-        name="24h of Daytona — Dallara P217 LMP2",
-        cache_file="cache_daytona_p217.pkl",
-        IBT_FILE_PATH="C:/Users/Guacho/Documents/iRacing/telemetry/dallarap217_daytona road 2026.ibt",
-        RACE_DURATION_MIN=24 * 60,
-        TANK_CAPACITY_L=75.0,
-        RESERVE_FUEL_L=0.5,
-        PIT_LANE_LOSS_S=31.0,
-        REFUEL_RATE_LPS=2.8,
-        TIRE_CHANGE_TIME_S=12.5,
-        TIRES_CONCURRENT_WITH_FUEL=True,
-        MAX_STINT_LAPS_TIRES=85,
-        TARGET_FUEL_SAVE_PER_LAP=0.25,
-        MAX_LICO_TARGET_L=0.50,
-        ROLLING_DECEL=0.42,
-        DRAG_COEFF=0.00072,
-        OUTLAP_WARMUP_PENALTY_S=1.0,
-        TIRE_DEG_LINEAR_S_PER_LAP=0.015,
-        TIRE_CLIFF_LAP=60,
-        TIRE_CLIFF_EXTRA_S_PER_LAP=0.05,
-        FUEL_WEIGHT_PENALTY_S_PER_L=0.0030,
-    ),
-}
 
-# --- SELECT ACTIVE PROFILE ---
-ACTIVE_PROFILE_KEY = "spa_12h_992_cup"
-ACTIVE_PROFILE = PROFILES[ACTIVE_PROFILE_KEY]
+def load_active_profile(
+    events_path: str = "events_config.json",
+    members_path: str = "team_members.json",
+) -> CarTrackProfile:
+    with open(events_path, "r", encoding="utf-8") as f:
+        ev_data = json.load(f)
+
+    members_by_id = {}
+    if os.path.exists(members_path):
+        with open(members_path, "r", encoding="utf-8") as f:
+            for m in json.load(f):
+                members_by_id[int(m["driver_id"])] = m
+
+    active_key = ev_data["active_event_key"]
+    raw = dict(ev_data["events"][active_key])
+    participants = raw.pop("participants", [])
+
+    roster = []
+    for p in participants:
+        if not p.get("participating", True):
+            continue
+        d_id = int(p["driver_id"])
+        m = members_by_id.get(d_id, {})
+        roster.append(DriverEntry(
+            driver_id=d_id,
+            name=m.get("name", f"Driver {d_id}"),
+            pace_delta_s=float(m.get("default_pace_delta_s", 0.0)),
+            max_consecutive_stints=int(p.get("max_consecutive_stints", m.get("default_max_consecutive_stints", 2))),
+            min_rest_stints=int(p.get("min_rest_stints", m.get("default_min_rest_stints", 1))),
+            unavailable_hours=[tuple(w) for w in p.get("unavailable_hours", [])],
+            target_share_weight=float(p.get("target_share_weight", 1.0)),
+        ))
+
+    return CarTrackProfile(**raw, TEAM_ROSTER=roster)
+
+
+ACTIVE_PROFILE = load_active_profile()

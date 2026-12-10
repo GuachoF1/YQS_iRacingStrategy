@@ -1,0 +1,127 @@
+{
+  "active_event_key": "spa_12h_992_cup",
+  "events": {
+    "spa_12h_992_cup": {
+      "name": "12h of Spa \u2014 Porsche 992 GT3 Cup",
+      "cache_file": "cache_spa_992cup.pkl",
+      "IBT_FILE_PATH": "C:/Users/Guacho/Documents/iRacing/telemetry/porsche9922cup_spa 2024 combined 2026-11-28 20-53-35.ibt",
+      "RACE_DURATION_MIN": 720,
+      "TANK_CAPACITY_L": 110,
+      "RESERVE_FUEL_L": 0.5,
+      "PIT_LANE_LOSS_S": 37,
+      "REFUEL_RATE_LPS": 2.5,
+      "TIRE_CHANGE_TIME_S": 20,
+      "TIRES_CONCURRENT_WITH_FUEL": false,
+      "MAX_STINT_LAPS_TIRES": 65,
+      "TARGET_FUEL_SAVE_PER_LAP": 0.35,
+      "MAX_LICO_TARGET_L": 0.6,
+      "ROLLING_DECEL": 0.34622,
+      "DRAG_COEFF": 0.0005628,
+      "OUTLAP_WARMUP_PENALTY_S": 1.2,
+      "TIRE_DEG_LINEAR_S_PER_LAP": 0.035,
+      "TIRE_CLIFF_LAP": 45,
+      "TIRE_CLIFF_EXTRA_S_PER_LAP": 0.08,
+      "FUEL_WEIGHT_PENALTY_S_PER_L": 0.0035,
+      "DRIVER_SWAP_TIME_S": 15,
+      "participants": [
+        {
+          "driver_id": 100001,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": []
+        },
+        {
+          "driver_id": 100002,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": []
+        },
+        {
+          "driver_id": 100003,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": []
+        },
+        {
+          "driver_id": 100004,
+          "participating": false,
+          "target_share_weight": 1,
+          "unavailable_hours": []
+        }
+      ]
+    },
+    "daytona_24h_p217_lmp2": {
+      "name": "24h of Daytona \u2014 Dallara P217 LMP2",
+      "cache_file": "cache_daytona_p217.pkl",
+      "IBT_FILE_PATH": "C:/Users/Guacho/Documents/iRacing/telemetry/dallarap217_daytona road 2026.ibt",
+      "RACE_DURATION_MIN": 1440,
+      "TANK_CAPACITY_L": 75,
+      "RESERVE_FUEL_L": 0.5,
+      "PIT_LANE_LOSS_S": 31,
+      "REFUEL_RATE_LPS": 2.8,
+      "TIRE_CHANGE_TIME_S": 12.5,
+      "TIRES_CONCURRENT_WITH_FUEL": true,
+      "MAX_STINT_LAPS_TIRES": 85,
+      "TARGET_FUEL_SAVE_PER_LAP": 0.25,
+      "MAX_LICO_TARGET_L": 0.5,
+      "ROLLING_DECEL": 0.42,
+      "DRAG_COEFF": 0.00072,
+      "OUTLAP_WARMUP_PENALTY_S": 1,
+      "TIRE_DEG_LINEAR_S_PER_LAP": 0.015,
+      "TIRE_CLIFF_LAP": 60,
+      "TIRE_CLIFF_EXTRA_S_PER_LAP": 0.05,
+      "FUEL_WEIGHT_PENALTY_S_PER_L": 0.003,
+      "DRIVER_SWAP_TIME_S": 15,
+      "participants": [
+        {
+          "driver_id": 100001,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": [
+            [
+              3,
+              8
+            ]
+          ]
+        },
+        {
+          "driver_id": 100002,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": [
+            [
+              14,
+              19
+            ]
+          ]
+        },
+        {
+          "driver_id": 100003,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": [
+            [
+              0,
+              2
+            ],
+            [
+              20,
+              24
+            ]
+          ]
+        },
+        {
+          "driver_id": 100004,
+          "participating": true,
+          "target_share_weight": 1,
+          "unavailable_hours": [
+            [
+              8,
+              14
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

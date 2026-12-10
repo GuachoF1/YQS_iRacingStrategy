@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YQS iRacing Interactive Pit Wall</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: #f0f2f5; color: #1a1d20; margin: 0; }
+  .topbar { background: #1e242b; color: #fff; padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; }
+  .tabs button { background: #2f3842; color: #fff; border: none; padding: 8px 16px;
+                 border-radius: 6px; margin-left: 8px; cursor: pointer; font-weight: 600; }
+  .tabs button.active { background: #198754; }
+  .container { padding: 20px 24px; max-width: 1550px; margin: auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+          padding: 16px; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  th { background: #2b3035; color: #fff; padding: 8px 6px; text-align: center; }
+  td { padding: 6px 5px; text-align: center; border-bottom: 1px solid #e9ecef; }
+  input[type="number"], input[type="text"], select {
+    padding: 4px 6px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12.5px; }
+  .btn { background: #0d6efd; color: #fff; border: none; padding: 7px 12px;
+         border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .btn-green { background: #198754; }
+  .btn-red { background: #dc3545; }
+  .btn-sm { padding: 3px 7px; font-size: 11px; }
+  .badge-ok { background: #d1e7dd; color: #0f5132; padding: 2px 6px;
+              border-radius: 4px; font-weight: 600; font-size: 11px; }
+  .badge-warn { background: #fff3cd; color: #664d03; padding: 2px 6px;
+                border-radius: 4px; font-weight: 600; font-size: 11px; }
+  .summary-strip { background: #fff; padding: 12px 16px; border-radius: 8px;
+                   margin-bottom: 16px; display: flex; justify-content: space-between;
+                   align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <strong>YQS iRacing Interactive Pit Wall</strong>
+    <span id="eventBanner" style="opacity:0.8; margin-left:10px;"></span>
+  </div>
+  <div class="tabs">
+    <button id="tabBtn1" class="active" onclick="showTab(1)">1. Strategy & What-If Editor</button>
+    <button id="tabBtn2" onclick="showTab(2)">2. Team Roster & Event Lineup</button>
+  </div>
+</div>
+
+<div class="container">
+  <div id="tab1" class="panel active">
+    <div class="summary-strip" id="deltaStrip">Loading strategies...</div>
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Baseline Plan (Reference)</strong>
+          <select id="selLeft" onchange="renderLeft()"></select>
+        </div>
+        <div id="metaLeft" style="font-size:13px; margin-top:8px; color:#495057;"></div>
+        <table>
+          <thead>
+            <tr><th>Stint</th><th>Driver</th><th>Clock</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
+          </thead>
+          <tbody id="bodyLeft"></tbody>
+        </table>
+        <div id="drvSummaryLeft" style="margin-top:12px; font-size:12.5px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong>Interactive "What-If" Stint Sandbox</strong>
+          <div>
+            <select id="selRight" onchange="loadSandboxFromBaseline()"></select>
+            <button class="btn btn-sm" onclick="addSandboxStint()">+ Stint</button>
+            <button class="btn btn-sm btn-red" onclick="removeSandboxStint()">- Stint</button>
+            <button class="btn btn-green" onclick="recalcSandbox()">Recalculate Plan</button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid #eee;">
+          <div style="display:flex; align-items:center; gap:4px;">
+            <select id="selSaved" style="width:160px;"></select>
+            <button class="btn btn-sm" onclick="loadSavedStrategy()">Load</button>
+            <button class="btn btn-sm btn-red" onclick="deleteSavedStrategy()">Del</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <input type="text" id="saveName" placeholder="Strategy Name" style="width:130px;">
+            <button class="btn btn-sm btn-green" onclick="saveCurrentSandbox()">Save Sandbox</button>
+          </div>
+        </div>
+        <div id="metaRight" style="font-size:13px; margin-top:8px; color:#0f5132; font-weight:600;"></div>
+        <table>
+          <thead>
+            <tr><th>Stint</th><th>Assigned Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Calc. Fuel / Lap</th><th>Tires</th></tr>
+          </thead>
+          <tbody id="bodyRight"></tbody>
+        </table>
+        <div id="drvSummaryRight" style="margin-top:12px; font-size:12.5px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab2" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Master Team Roster (team_members.json)</strong>
+          <button class="btn btn-sm" onclick="addMemberRow()">+ Add Member</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>iRacing ID</th><th>Name</th><th>Pace Delta</th><th>Max Consec</th><th>Min Rest</th><th>Status</th></tr>
+          </thead>
+          <tbody id="membersBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Active Event & Participating Lineup</strong>
+          <div>
+            <select id="eventSelect" onchange="renderEventParticipants()"></select>
+            <button class="btn btn-green" onclick="saveAndReoptimize()">Save & Re-Optimize</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Racing?</th><th>Driver</th><th>Share Wt</th><th>Unavailable Hours (e.g. 3-8, 14-19)</th></tr>
+          </thead>
+          <tbody id="participantsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let DATA = null;
+let SANDBOX_STINTS = [];
+let CURRENT_CUSTOM = null;
+let SAVED_STRATS = {};
+
+async function init() {
+  document.getElementById("tabBtn2").classList.remove("active");
+  const res = await fetch("/api/bootstrap");
+  DATA = await res.json();
+  populateSelectors();
+  renderLeft();
+  loadSandboxFromBaseline();
+  renderRosterAndEvent();
+  refreshSavedList();
+}
+async function refreshSavedList() {
+  const res = await fetch("/api/list_saved");
+  SAVED_STRATS = await res.json();
+  const sel = document.getElementById("selSaved");
+  sel.innerHTML = Object.keys(SAVED_STRATS).length 
+    ? "" 
+    : "<option disabled selected>No saved plans</option>";
+  Object.keys(SAVED_STRATS).sort().forEach(name => {
+    sel.add(new Option(name, name));
+  });
+}
+
+async function saveCurrentSandbox() {
+  const name = document.getElementById("saveName").value.trim();
+  if (!name) { alert("Enter a name to save the strategy."); return; }
+  const res = await fetch("/api/save_custom_strategy", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name: name, stints: SANDBOX_STINTS})
+  });
+  const out = await res.json();
+  if (!res.ok || !out.ok) {
+    alert("Save failed: " + (out.error || "Unknown error"));
+    return;
+  }
+  document.getElementById("saveName").value = "";
+  await refreshSavedList();
+  document.getElementById("selSaved").value = name;
+}
+
+function loadSavedStrategy() {
+  const name = document.getElementById("selSaved").value;
+  if (!name || !SAVED_STRATS[name]) return;
+  SANDBOX_STINTS = JSON.parse(JSON.stringify(SAVED_STRATS[name]));
+  recalcSandbox();
+}
+
+async function deleteSavedStrategy() {
+  const name = document.getElementById("selSaved").value;
+  if (!name || !SAVED_STRATS[name]) return;
+  if (!confirm(`Delete saved strategy "${name}"?`)) return;
+  await fetch("/api/delete_custom_strategy", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name: name})
+  });
+  await refreshSavedList();
+}
+
+
+
+function showTab(n) {
+  document.getElementById("tab1").classList.toggle("active", n === 1);
+  document.getElementById("tab2").classList.toggle("active", n === 2);
+  document.getElementById("tabBtn1").classList.toggle("active", n === 1);
+  document.getElementById("tabBtn2").classList.toggle("active", n === 2);
+}
+
+function populateSelectors() {
+  const activeKey = DATA.events_cfg.active_event_key;
+  document.getElementById("eventBanner").textContent =
+    "— " + DATA.events_cfg.events[activeKey].name;
+  const sL = document.getElementById("selLeft");
+  const sR = document.getElementById("selRight");
+  sL.innerHTML = "";
+  sR.innerHTML = "";
+  DATA.strategies.forEach((s, i) => {
+    const lbl = `#${s.rank} ${s.name} (${s.total_laps}L)`;
+    sL.add(new Option(lbl, i));
+    sR.add(new Option("Load: " + lbl, i));
+  });
+  sL.value = 0;
+  sR.value = DATA.strategies.length > 1 ? 1 : 0;
+}
+
+function renderDriverSummary(list) {
+  if (!list || !list.length) return "";
+  return "<strong>Driver Drive-Time Breakdown:</strong> " + list.map(d =>
+    `${d.name}: ${(d.driven_s / 3600).toFixed(2)}h (${d.share_pct}%) ` +
+    `${d.fair_share_ok ? "✅" : "⚠️"}`
+  ).join(" | ");
+}
+
+function renderLeft() {
+  const idx = parseInt(document.getElementById("selLeft").value, 10);
+  const s = DATA.strategies[idx];
+  document.getElementById("metaLeft").textContent =
+    `Total: ${s.total_laps} Laps in ${s.total_time} | ` +
+    `Stops: ${s.pit_stops} | Tire Sets: ${s.tire_changes}`;
+  document.getElementById("bodyLeft").innerHTML = s.stints.map(st => `
+    <tr>
+      <td><strong>S${st.stint_number}</strong></td>
+      <td><strong>${st.driver_name}</strong></td>
+      <td>${st.window}</td>
+      <td>${st.laps}L</td>
+      <td><strong>${st.burn_per_lap.toFixed(3)} L/lap</strong></td>
+      <td>${st.pit_fuel}</td>
+      <td>${st.stint_number === 1 ? "Start" : (st.change_tires ? "NEW" : "KEEP")}</td>
+    </tr>
+  `).join("");
+  document.getElementById("drvSummaryLeft").innerHTML =
+    renderDriverSummary(s.driver_summary);
+  updateDeltaBanner();
+}
+
+function loadSandboxFromBaseline() {
+  const idx = parseInt(document.getElementById("selRight").value, 10);
+  const base = JSON.parse(JSON.stringify(DATA.strategies[idx]));
+  SANDBOX_STINTS = base.stints;
+  CURRENT_CUSTOM = base;
+  renderSandboxTable();
+  updateDeltaBanner();
+}
+
+function calcDerivedBurn(st) {
+  const usable = Math.max(0.0, st.start_fuel_l - DATA.reserve_fuel_l);
+  return (usable / Math.max(1, st.laps)).toFixed(3);
+}
+
+function renderSandboxTable() {
+  const s = CURRENT_CUSTOM;
+  document.getElementById("metaRight").textContent =
+    `Simulated: ${s.total_laps} Laps in ${s.total_time} | ` +
+    `Stops: ${s.pit_stops} | Tire Sets: ${s.tire_changes}`;
+  const drvOpts = DATA.active_roster
+    .map(d => `<option value="${d.driver_id}">${d.name}</option>`).join("");
+  document.getElementById("bodyRight").innerHTML = SANDBOX_STINTS.map((st, idx) => `
+    <tr>
+      <td><strong>S${st.stint_number}</strong></td>
+      <td><select onchange="SANDBOX_STINTS[${idx}].driver_id=parseInt(this.value)">
+        ${drvOpts.replace(`value="${st.driver_id}"`, `value="${st.driver_id}" selected`)}
+      </select></td>
+      <td><input type="number" step="1" min="5" max="${DATA.tank_capacity_l}"
+           style="width:62px;" value="${st.start_fuel_l}"
+           onchange="updateStartFuel(${idx}, this.value)"></td>
+      <td>
+        <button class="btn btn-sm" onclick="adjLaps(${idx}, -1)">-</button>
+        <strong style="margin:0 4px;">${st.laps}</strong>
+        <button class="btn btn-sm" onclick="adjLaps(${idx}, 1)">+</button>
+      </td>
+      <td><strong>${calcDerivedBurn(st)} L/lap</strong></td>
+      <td>${idx === 0 ? "Start" :
+        `<input type="checkbox" ${st.change_tires ? "checked" : ""}
+         onchange="SANDBOX_STINTS[${idx}].change_tires=this.checked">`}</td>
+    </tr>
+  `).join("");
+  document.getElementById("drvSummaryRight").innerHTML =
+    renderDriverSummary(s.driver_summary);
+}
+function updateStartFuel(idx, val) {
+  SANDBOX_STINTS[idx].start_fuel_l = parseFloat(val || DATA.tank_capacity_l);
+  renderSandboxTable();
+}
+
+function adjLaps(idx, delta) {
+  SANDBOX_STINTS[idx].laps = Math.max(1, SANDBOX_STINTS[idx].laps + delta);
+  renderSandboxTable();
+}
+
+function addSandboxStint() {
+  const last = SANDBOX_STINTS[SANDBOX_STINTS.length - 1];
+  SANDBOX_STINTS.push({
+    stint_number: SANDBOX_STINTS.length + 1,
+    driver_id: last ? last.driver_id : DATA.active_roster[0].driver_id,
+    driver_name: last ? last.driver_name : DATA.active_roster[0].name,
+    start_fuel_l: DATA.tank_capacity_l,
+    laps: 15,
+    burn_per_lap: 0,
+    change_tires: true
+  });
+  renderSandboxTable();
+}
+
+function removeSandboxStint() {
+  if (SANDBOX_STINTS.length > 1) {
+    SANDBOX_STINTS.pop();
+    renderSandboxTable();
+  }
+}
+
+async function recalcSandbox() {
+  const res = await fetch("/api/simulate_custom", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({stints: SANDBOX_STINTS})
+  });
+  const out = await res.json();
+  if (!out.ok) { alert(out.error); return; }
+  CURRENT_CUSTOM = out.strategy;
+  SANDBOX_STINTS = out.strategy.stints;
+  renderSandboxTable();
+  updateDeltaBanner();
+}
+
+function updateDeltaBanner() {
+  if (!CURRENT_CUSTOM) return;
+  const idx = parseInt(document.getElementById("selLeft").value, 10);
+  const left = DATA.strategies[idx];
+  const right = CURRENT_CUSTOM;
+  const lapDiff = right.total_laps - left.total_laps;
+  const timeDiff = right.total_time_s - left.total_time_s;
+  const msg = lapDiff !== 0
+    ? `Sandbox completes <strong>${Math.abs(lapDiff)} ` +
+      `${lapDiff > 0 ? "MORE" : "FEWER"} lap(s)</strong> than Baseline`
+    : `Sandbox is <strong>${Math.abs(timeDiff).toFixed(1)}s ` +
+      `${timeDiff <= 0 ? "FASTER" : "SLOWER"}</strong> than Baseline`;
+  document.getElementById("deltaStrip").innerHTML =
+    `<span><strong>Head-to-Head Comparison:</strong> ${msg}</span>`;
+}
+
+function renderRosterAndEvent() {
+  const calSet = new Set(DATA.calibrated_ids);
+  document.getElementById("membersBody").innerHTML = DATA.members.map((m, i) => `
+    <tr>
+      <td><input type="number" style="width:76px;" value="${m.driver_id}"
+           onchange="DATA.members[${i}].driver_id=parseInt(this.value)"></td>
+      <td><input type="text" style="width:105px;" value="${m.name}"
+           onchange="DATA.members[${i}].name=this.value"></td>
+      <td><input type="number" step="0.05" style="width:58px;"
+           value="${m.default_pace_delta_s}"
+           onchange="DATA.members[${i}].default_pace_delta_s=parseFloat(this.value)"></td>
+      <td><input type="number" min="1" max="5" style="width:42px;"
+           value="${m.default_max_consecutive_stints}"
+           onchange="DATA.members[${i}].default_max_consecutive_stints=parseInt(this.value)"></td>
+      <td><input type="number" min="0" max="5" style="width:42px;"
+           value="${m.default_min_rest_stints}"
+           onchange="DATA.members[${i}].default_min_rest_stints=parseInt(this.value)"></td>
+      <td>${calSet.has(m.driver_id)
+        ? '<span class="badge-ok">Calibrated ✅</span>'
+        : '<span class="badge-warn">Fallback ⚠️</span>'}</td>
+    </tr>
+  `).join("");
+
+  const evSel = document.getElementById("eventSelect");
+  evSel.innerHTML = "";
+  Object.entries(DATA.events_cfg.events).forEach(([k, ev]) => {
+    evSel.add(new Option(ev.name, k));
+  });
+  evSel.value = DATA.events_cfg.active_event_key;
+  renderEventParticipants();
+}
+
+function addMemberRow() {
+  DATA.members.push({
+    driver_id: 100005, name: "New Driver", role: "Driver",
+    default_pace_delta_s: 0.5,
+    default_max_consecutive_stints: 1,
+    default_min_rest_stints: 2
+  });
+  renderRosterAndEvent();
+  renderEventParticipants();
+}
+
+function renderEventParticipants() {
+  const key = document.getElementById("eventSelect").value;
+  DATA.events_cfg.active_event_key = key;
+  const ev = DATA.events_cfg.events[key];
+  const byId = {};
+  (ev.participants || []).forEach(p => byId[p.driver_id] = p);
+
+  document.getElementById("participantsBody").innerHTML = DATA.members.map(m => {
+    const p = byId[m.driver_id] || {
+      driver_id: m.driver_id, participating: false,
+      target_share_weight: 1.0, unavailable_hours: []
+    };
+    const winStr = (p.unavailable_hours || []).map(w => `${w[0]}-${w[1]}`).join(", ");
+    return `
+      <tr>
+        <td><input type="checkbox" data-did="${m.driver_id}"
+             class="part-chk" ${p.participating ? "checked" : ""}></td>
+        <td><strong>${m.name}</strong></td>
+        <td><input type="number" step="0.1" min="0.1" max="3.0" style="width:52px;"
+             data-did="${m.driver_id}" class="part-wt"
+             value="${p.target_share_weight}"></td>
+        <td><input type="text" style="width:145px;" placeholder="e.g. 3-8, 14-19"
+             data-did="${m.driver_id}" class="part-win" value="${winStr}"></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function saveAndReoptimize() {
+  const key = document.getElementById("eventSelect").value;
+  const chks = [...document.querySelectorAll(".part-chk")];
+  const wts = Object.fromEntries(
+    [...document.querySelectorAll(".part-wt")].map(el => [el.dataset.did, parseFloat(el.value || "1.0")])
+  );
+  const wins = Object.fromEntries(
+    [...document.querySelectorAll(".part-win")].map(el => [el.dataset.did, el.value])
+  );
+
+  DATA.events_cfg.events[key].participants = chks.map(c => {
+    const did = parseInt(c.dataset.did, 10);
+    const parsedWins = (wins[did] || "").split(",").map(s => s.trim()).filter(Boolean).map(pair => {
+      const [a, b] = pair.split("-").map(Number);
+      return (!isNaN(a) && !isNaN(b)) ? [a, b] : null;
+    }).filter(Boolean);
+    return {
+      driver_id: did,
+      participating: c.checked,
+      target_share_weight: wts[did] || 1.0,
+      unavailable_hours: parsedWins
+    };
+  });
+
+  const res = await fetch("/api/save_config", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({members: DATA.members, events_cfg: DATA.events_cfg})
+  });
+  DATA = await res.json();
+  populateSelectors();
+  renderLeft();
+  loadSandboxFromBaseline();
+  showTab(1);
+}
+
+init();
+</script>
+</body>
+</html>
