@@ -341,3 +341,237 @@ def evaluate_endurance_strategies(
                 r.total_race_time_s - best.total_race_time_s, 2
             )
     return ranked
+
+
+def reoptimize_constrained_plan(
+    sandbox_stints: List[dict],
+    remaining_race_time_s: float,
+    base_lap_time_s: float,
+    base_fuel_burn_l: float,
+    fuel_curve: List[dict],
+    tank_capacity_l: float,
+    reserve_fuel_l: float,
+    pit_lane_loss_s: float,
+    refuel_rate_lps: float,
+    tire_change_time_s: float,
+    tires_concurrent: bool,
+    max_stint_laps_tires: int,
+    pace_model: PaceModel,
+    roster: List[DriverEntry],
+    driver_swap_time_s: float = 15.0,
+) -> Optional[StrategyResult]:
+    roster_by_id = {d.driver_id: d for d in roster}
+    fallback_drv = roster[0] if roster else DriverEntry(driver_id=0, name="Driver A")
+
+    last_pinned_idx = -1
+    for idx, item in enumerate(sandbox_stints[:-1]):
+        if any((item.get("_pins") or {}).values()):
+            last_pinned_idx = idx
+
+    best_result: Optional[StrategyResult] = None
+    base_count = max(1, len(sandbox_stints))
+    candidate_counts = sorted({c for c in range(max(1, base_count - 2), base_count + 4)})
+    modes = ["even_split", "front_load", "back_load", "push_splash"]
+    tire_modes = ["auto_new", "double_stint"]
+
+    for target_stints, split_mode, tire_mode in [
+        (c, m, tm) for c in candidate_counts for m in modes for tm in tire_modes
+    ]:
+        if target_stints <= last_pinned_idx:
+            continue
+
+        rem_s = remaining_race_time_s
+        total_time_s, total_pit_s, total_laps, total_saved = 0.0, 0.0, 0, 0.0
+        tire_changes, fuel_on_board = 0, tank_capacity_l
+        lap_trace, executed_stints = [], []
+        drive_time_by_id = {d.driver_id: 0.0 for d in roster}
+        recent_driver_ids = []
+        t_age = 0
+        feasible = True
+
+        for idx in range(target_stints):
+            if total_time_s >= rem_s:
+                break
+
+            is_last = (idx == target_stints - 1)
+            src = sandbox_stints[idx] if idx < len(sandbox_stints) else {}
+            pins = (src.get("_pins") or {}) if not is_last else {}
+
+            if pins.get("driver") and src.get("driver_id") is not None:
+                drv = roster_by_id.get(int(src["driver_id"]), fallback_drv)
+            else:
+                drv = select_driver_for_stint(
+                    roster, idx, total_time_s, rem_s, drive_time_by_id, recent_driver_ids
+                )
+
+            drv_full_burn = base_fuel_burn_l * drv.fuel_burn_multiplier
+            is_swap = idx > 0 and len(recent_driver_ids) > 0 and drv.driver_id != recent_driver_ids[-1]
+
+            if idx == 0:
+                change_tires = False
+            elif pins.get("tires"):
+                change_tires = bool(src.get("change_tires", True))
+            else:
+                est_next = max(1, int((tank_capacity_l - reserve_fuel_l) / max(drv_full_burn, 0.1)))
+                if tire_mode == "double_stint" and max_stint_laps_tires and (t_age + est_next) <= max_stint_laps_tires:
+                    change_tires = False
+                else:
+                    change_tires = True
+
+            if idx > 0 and change_tires:
+                t_age = 0
+
+            rem_stints_after = target_stints - idx
+            est_avg_lap = max(base_lap_time_s + drv.pace_delta_s + 0.35, 1.0)
+            est_rem_laps = max(1, int(math.ceil(max(0.0, rem_s - total_time_s) / est_avg_lap)))
+            max_avail_fuel = float(src["start_fuel_l"]) if (pins.get("fuel") and src.get("start_fuel_l") is not None) else tank_capacity_l
+            max_avail_fuel = min(tank_capacity_l, max_avail_fuel)
+            if idx > 0 and max_avail_fuel < fuel_on_board - 0.05:
+                feasible = False
+                break
+            max_usable = max_avail_fuel - reserve_fuel_l
+            if max_usable <= 0.1:
+                feasible = False
+                break
+
+            if pins.get("laps") and src.get("laps") is not None and not is_last:
+                target_laps = max(1, int(src["laps"]))
+            elif is_last:
+                target_laps = est_rem_laps
+            else:
+                ideal_even = max(1, int(round(est_rem_laps / rem_stints_after)))
+                max_push = max(1, int(max_usable // drv_full_burn))
+                if split_mode == "even_split":
+                    target_laps = ideal_even
+                elif split_mode == "front_load":
+                    target_laps = ideal_even + (1 if idx < target_stints - 2 else -1)
+                elif split_mode == "back_load":
+                    target_laps = ideal_even + (-1 if idx < target_stints - 2 else 1)
+                else:
+                    target_laps = max_push
+                target_laps = max(1, target_laps)
+                if not change_tires and max_stint_laps_tires and (t_age + target_laps) > max_stint_laps_tires:
+                    target_laps = max(1, max_stint_laps_tires - t_age)
+
+            req_burn = max_usable / max(1, target_laps)
+            if req_burn >= drv_full_burn:
+                req_save, actual_burn, lico_pen = 0.0, drv_full_burn, 0.0
+            else:
+                req_save = drv_full_burn - req_burn
+                s_pt, l_pen = interpolate_lico_point(fuel_curve, req_save)
+                if s_pt is None:
+                    feasible = False
+                    break
+                actual_burn, lico_pen = drv_full_burn - s_pt, l_pen
+
+            pit_loss_s, fuel_add = 0.0, 0.0
+            if idx == 0:
+                fuel_on_board = start_fuel
+            else:
+                fuel_add = max(0.0, start_fuel - fuel_on_board)
+                refuel_s = fuel_add / max(refuel_rate_lps, 0.1)
+                tires_s = tire_change_time_s if change_tires else 0.0
+                swap_s = driver_swap_time_s if is_swap else 0.0
+                srv_s = max(tires_s, swap_s)
+                box_s = max(refuel_s, srv_s) if tires_concurrent else (refuel_s + srv_s)
+                pit_loss_s = pit_lane_loss_s + box_s
+                total_pit_s += pit_loss_s
+                fuel_on_board = start_fuel
+                if change_tires:
+                    tire_changes += 1
+
+            tank_start = fuel_on_board
+            laps_run, stint_s = 0, 0.0
+            lap_i = 0
+            while is_last or lap_i < target_laps:
+                if is_last and lap_i >= target_laps:
+                    target_laps = lap_i + 1
+                    if idx > 0 and tank_start < tank_capacity_l - 0.05:
+                        extra = min(tank_capacity_l - tank_start, drv_full_burn + 0.15)
+                        tank_start = round(min(tank_capacity_l, tank_start + extra), 1)
+                        fuel_add += extra
+                        fuel_on_board += extra
+                        usable = tank_start - reserve_fuel_l
+                        new_ref = fuel_add / max(refuel_rate_lps, 0.1)
+                        new_box = max(new_ref, srv_s) if tires_concurrent else (new_ref + srv_s)
+                        add_pit = (pit_lane_loss_s + new_box) - pit_loss_s
+                        pit_loss_s += add_pit
+                        total_pit_s += add_pit
+                        total_time_s += add_pit
+                        stint_s += add_pit
+                    req_burn = usable / target_laps
+                    if req_burn >= drv_full_burn:
+                        req_save, actual_burn, lico_pen = 0.0, drv_full_burn, 0.0
+                    else:
+                        req_save = drv_full_burn - req_burn
+                        s_pt, l_pen = interpolate_lico_point(fuel_curve, req_save)
+                        if s_pt is None:
+                            feasible = False
+                            break
+                        actual_burn, lico_pen = drv_full_burn - s_pt, l_pen
+
+                drive_t = pace_model.predict_lap_time(
+                    base_lap_time_s=base_lap_time_s,
+                    lico_penalty_s=lico_pen,
+                    tire_age_laps=t_age,
+                    fuel_in_tank_l=max(0.0, fuel_on_board - 0.5 * actual_burn),
+                    driver_pace_delta_s=drv.pace_delta_s,
+                )
+                lap_t = drive_t + (pit_loss_s if lap_i == 0 else 0.0)
+                total_time_s += lap_t
+                stint_s += lap_t
+                fuel_on_board -= actual_burn
+                total_laps += 1
+                total_saved += req_save
+                laps_run += 1
+                t_age += 1
+                lap_i += 1
+                lap_trace.append({
+                    "lap": total_laps, "stint": idx + 1, "driver": drv.name,
+                    "tire_age": t_age - 1, "drive_time_s": drive_t, "lap_time_s": lap_t,
+                    "cum_time_s": total_time_s, "fuel_rem_l": fuel_on_board,
+                    "fuel_save_l": req_save, "pit_stop": (idx > 0 and lap_i == 0),
+                })
+                if total_time_s >= rem_s:
+                    break
+
+            if not feasible or fuel_on_board < reserve_fuel_l - 0.05:
+                feasible = False
+                break
+
+            drive_time_by_id[drv.driver_id] = drive_time_by_id.get(drv.driver_id, 0.0) + stint_s
+            recent_driver_ids.append(drv.driver_id)
+            executed_stints.append(StintConfig(
+                stint_number=idx + 1, laps=laps_run,
+                fuel_loaded_l=round(laps_run * actual_burn, 2),
+                fuel_save_target_l=round(req_save, 4),
+                change_tires=change_tires, tire_age_start_laps=t_age - laps_run,
+                fuel_added_l=round(fuel_add, 1), fuel_target_in_tank_l=round(tank_start, 1),
+                driver_name=drv.name, driver_id=drv.driver_id,
+                driver_pace_delta_s=drv.pace_delta_s,
+            ))
+            if total_time_s >= rem_s:
+                break
+
+        if not feasible or total_time_s < rem_s:
+            continue
+
+        cand = StrategyResult(
+            strategy_name="Re-Optimized Around Pins",
+            num_stops=len(executed_stints) - 1,
+            tire_changes=tire_changes,
+            total_laps=total_laps,
+            total_race_time_s=round(total_time_s, 2),
+            total_pit_time_s=round(total_pit_s, 2),
+            avg_race_lap_s=round(total_time_s / max(total_laps, 1), 3),
+            avg_fuel_save_l=round(total_saved / max(total_laps, 1), 4),
+            delta_to_best_s=0.0,
+            lap_diff_to_best=0,
+            stints=executed_stints,
+            lap_trace=lap_trace,
+            driver_summary=summarize_driver_times(roster, drive_time_by_id, total_time_s),
+        )
+        if best_result is None or (cand.total_laps, -cand.total_race_time_s) > (best_result.total_laps, -best_result.total_race_time_s):
+            best_result = cand
+
+    return best_result

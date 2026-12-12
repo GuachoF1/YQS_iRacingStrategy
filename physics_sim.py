@@ -320,6 +320,9 @@ def optimize_equimarginal_lico(
             "target_fuel_l": float(target_f),
             "time_loss": pt["total_time_loss"],
             "fuel_saved": pt["total_fuel_saved"],
+            "sim_speed": pt["sim_speed"],
+            "coasting_mask": pt["coasting_mask"],
+            "zone_summaries": pt["zone_summaries"],
         })
 
     return target_res, fuel_curve

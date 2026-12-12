@@ -3,8 +3,7 @@
   "events": {
     "spa_12h_992_cup": {
       "name": "12h of Spa \u2014 Porsche 992 GT3 Cup",
-      "cache_file": "cache_spa_992cup.pkl",
-      "IBT_FILE_PATH": "C:/Users/Guacho/Documents/iRacing/telemetry/porsche9922cup_spa 2024 combined 2026-11-28 20-53-35.ibt",
+      "LICO_PROFILE_ID": "spa_992cup_endurance_dry",
       "RACE_DURATION_MIN": 720,
       "TANK_CAPACITY_L": 110,
       "RESERVE_FUEL_L": 0.5,
@@ -15,8 +14,6 @@
       "MAX_STINT_LAPS_TIRES": 65,
       "TARGET_FUEL_SAVE_PER_LAP": 0.35,
       "MAX_LICO_TARGET_L": 0.6,
-      "ROLLING_DECEL": 0.34622,
-      "DRAG_COEFF": 0.0005628,
       "OUTLAP_WARMUP_PENALTY_S": 1.2,
       "TIRE_DEG_LINEAR_S_PER_LAP": 0.035,
       "TIRE_CLIFF_LAP": 45,
@@ -48,12 +45,15 @@
           "target_share_weight": 1,
           "unavailable_hours": []
         }
-      ]
+      ],
+      "favorite_strategy": {
+        "source": "baseline",
+        "name": "9-Stop | Push Final Splash | All New Tires"
+      }
     },
     "daytona_24h_p217_lmp2": {
       "name": "24h of Daytona \u2014 Dallara P217 LMP2",
-      "cache_file": "cache_daytona_p217.pkl",
-      "IBT_FILE_PATH": "C:/Users/Guacho/Documents/iRacing/telemetry/dallarap217_daytona road 2026.ibt",
+      "LICO_PROFILE_ID": "daytona_p217_endurance_dry",
       "RACE_DURATION_MIN": 1440,
       "TANK_CAPACITY_L": 75,
       "RESERVE_FUEL_L": 0.5,
@@ -64,8 +64,6 @@
       "MAX_STINT_LAPS_TIRES": 85,
       "TARGET_FUEL_SAVE_PER_LAP": 0.25,
       "MAX_LICO_TARGET_L": 0.5,
-      "ROLLING_DECEL": 0.42,
-      "DRAG_COEFF": 0.00072,
       "OUTLAP_WARMUP_PENALTY_S": 1,
       "TIRE_DEG_LINEAR_S_PER_LAP": 0.015,
       "TIRE_CLIFF_LAP": 60,

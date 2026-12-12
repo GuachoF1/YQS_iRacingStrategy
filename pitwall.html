@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>YQS iRacing Interactive Pit Wall</title>
+<script src="/api/plotly.js"></script>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
          background: #f0f2f5; color: #1a1d20; margin: 0; }
@@ -22,6 +23,12 @@
   td { padding: 6px 5px; text-align: center; border-bottom: 1px solid #e9ecef; }
   input[type="number"], input[type="text"], select {
     padding: 4px 6px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12.5px; }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   .btn { background: #0d6efd; color: #fff; border: none; padding: 7px 12px;
          border-radius: 6px; cursor: pointer; font-weight: 600; }
   .btn-green { background: #198754; }
@@ -34,6 +41,18 @@
   .summary-strip { background: #fff; padding: 12px 16px; border-radius: 8px;
                    margin-bottom: 16px; display: flex; justify-content: space-between;
                    align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  td.pinned-td { background: #fef3c7 !important; border-bottom: 2px solid #f59e0b !important; }
+  .pinned-cell { background: #fde68a !important; border: 2px solid #d97706 !important;
+                 font-weight: 700 !important; color: #78350f !important; }
+  .pin-tag { cursor: pointer; font-size: 12px; margin-left: 4px; user-select: none; }
+  .fav-pill { background: #ffc107; color: #1a1d20; padding: 2px 8px; border-radius: 4px;
+              font-size: 11px; font-weight: 700; margin-left: 8px; }
+  .stint-toggle { cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 3px;
+                  padding: 2px 5px; border-radius: 4px; background: #e9ecef; color: #1a1d20; }
+  .stint-toggle:hover { background: #dee2e6; }
+  .detail-row td { background: #f8f9fa; text-align: left; padding: 8px 12px; font-size: 12px;
+                   color: #343a40; border-bottom: 2px solid #dee2e6; }
+  .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
 </style>
 </head>
 <body>
@@ -41,10 +60,13 @@
   <div>
     <strong>YQS iRacing Interactive Pit Wall</strong>
     <span id="eventBanner" style="opacity:0.8; margin-left:10px;"></span>
+    <span id="favBanner" class="fav-pill" style="display:none;"></span>
+    <span id="roleBadge" style="margin-left:10px; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700;"></span>
   </div>
   <div class="tabs">
     <button id="tabBtn1" class="active" onclick="showTab(1)">1. Strategy & What-If Editor</button>
     <button id="tabBtn2" onclick="showTab(2)">2. Team Roster & Event Lineup</button>
+    <button id="tabBtn3" onclick="showTab(3)">3. LiCo & Telemetry Lab</button>
   </div>
 </div>
 
@@ -55,12 +77,15 @@
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <strong>Baseline Plan (Reference)</strong>
-          <select id="selLeft" onchange="renderLeft()"></select>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="selLeft" onchange="renderLeft()"></select>
+            <button id="btnFavBaseline" class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteBaseline()">⭐ Set Favourite</button>
+          </div>
         </div>
         <div id="metaLeft" style="font-size:13px; margin-top:8px; color:#495057;"></div>
         <table>
           <thead>
-            <tr><th>Stint</th><th>Driver</th><th>Clock</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
+            <tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
           </thead>
           <tbody id="bodyLeft"></tbody>
         </table>
@@ -81,6 +106,7 @@
           <div style="display:flex; align-items:center; gap:4px;">
             <select id="selSaved" style="width:160px;"></select>
             <button class="btn btn-sm" onclick="loadSavedStrategy()">Load</button>
+            <button id="btnFavSaved" class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteSaved()">⭐ Fav</button>
             <button class="btn btn-sm btn-red" onclick="deleteSavedStrategy()">Del</button>
           </div>
           <div style="display:flex; align-items:center; gap:4px;">
@@ -91,12 +117,25 @@
         <div id="metaRight" style="font-size:13px; margin-top:8px; color:#0f5132; font-weight:600;"></div>
         <table>
           <thead>
-            <tr><th>Stint</th><th>Assigned Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Calc. Fuel / Lap</th><th>Tires</th></tr>
+            <tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
           </thead>
           <tbody id="bodyRight"></tbody>
         </table>
         <div id="drvSummaryRight" style="margin-top:12px; font-size:12.5px;"></div>
       </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong id="deltaChartTitle">Lap-by-Lap Cumulative Delta vs. #1 Optimal Avg Race Pace</strong>
+        <div style="display:flex; align-items:center; gap:14px; font-size:12px; color:#495057;">
+          <label style="cursor:pointer; font-weight:600; color:#111;">
+            <input type="checkbox" id="chkShowWhatIf" checked onchange="renderStrategyDeltaChart()"> Plot What-If Sandbox
+          </label>
+          <span>Lower = Ahead on Track | Vertical Jumps = Pit Stops</span>
+        </div>
+      </div>
+      <div id="strategyDeltaChart" style="width:100%; height:410px; margin-top:8px;"></div>
     </div>
   </div>
 
@@ -123,12 +162,71 @@
             <button class="btn btn-green" onclick="saveAndReoptimize()">Save & Re-Optimize</button>
           </div>
         </div>
+        <div style="margin-top:10px; padding:8px 10px; background:#f8f9fa; border-radius:6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <label for="licoProfileSelect" style="font-size:12.5px; font-weight:600;">LiCo Physics Profile (Car / Track / Setup / Condition):</label>
+          <select id="licoProfileSelect" style="flex:1;"></select>
+        </div>
         <table>
           <thead>
             <tr><th>Racing?</th><th>Driver</th><th>Share Wt</th><th>Unavailable Hours (e.g. 3-8, 14-19)</th></tr>
           </thead>
           <tbody id="participantsBody"></tbody>
         </table>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Access Rights & Permissions by Role</strong>
+        <span style="font-size:12px; color:#6c757d;">Configured via <code>ROLE_PERMISSIONS</code> in <code>pitwall_app.py</code></span>
+      </div>
+      <table>
+        <thead id="roleMatrixHead"></thead>
+        <tbody id="roleMatrixBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab3" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Saved LiCo Physics Profiles</strong>
+          <span id="licoStatusMsg" style="font-size:12px; color:#198754; font-weight:600;"></span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Profile (Car / Track / Setup / Cond)</th><th>Base Lap</th><th>Base Fuel</th><th>Max Save</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="licoProfilesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div><strong>Build / Recompute LiCo Profile from .IBT</strong></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12.5px; margin-top:10px;">
+          <div style="grid-column:1 / -1;">
+            <label style="font-weight:600;">Telemetry File (.ibt):</label>
+            <input type="file" id="licoIbtFile" accept=".ibt" style="width:100%; margin-top:4px;">
+          </div>
+          <div><label>Car Name</label><input type="text" id="licoCar" value="Porsche 992 GT3 Cup" style="width:100%;"></div>
+          <div><label>Track Name</label><input type="text" id="licoTrack" value="Spa" style="width:100%;"></div>
+          <div><label>Setup / Aero Tag</label><input type="text" id="licoSetup" value="Endurance Baseline" style="width:100%;"></div>
+          <div><label>Track Condition</label>
+            <select id="licoCond" style="width:100%;">
+              <option value="Dry">Dry</option>
+              <option value="Damp">Damp</option>
+              <option value="Wet">Wet</option>
+            </select>
+          </div>
+          <div><label>Rolling Decel (m/s²)</label><input type="number" step="0.0001" id="licoRoll" value="0.34622" style="width:100%;"></div>
+          <div><label>Drag Coeff</label><input type="number" step="0.000001" id="licoDrag" value="0.0005628" style="width:100%;"></div>
+          <div><label>Max Target Save (L/lap)</label><input type="number" step="0.05" id="licoMaxSave" value="1.50" style="width:100%;"></div>
+          <div><label>Profile ID (blank = auto)</label><input type="text" id="licoProfileId" placeholder="auto_slug" style="width:100%;"></div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+          <button class="btn" onclick="buildLicoProfile(false)">Compute & Save Profile</button>
+          <button class="btn btn-green" onclick="buildLicoProfile(true)">Compute & Show Plots</button>
+        </div>
       </div>
     </div>
   </div>
@@ -139,27 +237,65 @@ let DATA = null;
 let SANDBOX_STINTS = [];
 let CURRENT_CUSTOM = null;
 let SAVED_STRATS = {};
+let FAVORITE_REF = null;
+let EXPANDED_STINTS = new Set();
 
 async function init() {
   document.getElementById("tabBtn2").classList.remove("active");
+  document.getElementById("tabBtn3").classList.remove("active");
   const res = await fetch("/api/bootstrap");
   DATA = await res.json();
+  applyRolePermissions();
+  await refreshSavedList();
   populateSelectors();
   renderLeft();
   loadSandboxFromBaseline();
   renderRosterAndEvent();
+  renderLicoLab();
   refreshSavedList();
+}
+
+function applyRolePermissions() {
+  const role = DATA.role || "Team owner";
+  const perms = DATA.permissions || {};
+  const badge = document.getElementById("roleBadge");
+  if (badge) {
+    badge.textContent = role.toUpperCase();
+    badge.style.background = role === "Team owner" ? "#198754" : "#0d6efd";
+  }
+  if (!perms.delete) {
+    document.querySelectorAll("button").forEach(btn => {
+      if (btn.textContent.trim().toLowerCase() === "del") {
+        btn.disabled = true;
+        btn.style.opacity = "0.4";
+        btn.style.cursor = "not-allowed";
+        btn.title = `Role '${role}' cannot delete items`;
+      }
+    });
+  }
+  if (!perms.edit_roster) {
+    document.querySelectorAll("#tab2 button, #tab2 input, #tab2 select").forEach(el => {
+      if (el.id !== "eventSelect") {
+        el.disabled = true;
+        el.style.opacity = "0.55";
+        el.title = `Role '${role}' cannot edit roster or event config`;
+      }
+    });
+  }
 }
 async function refreshSavedList() {
   const res = await fetch("/api/list_saved");
   SAVED_STRATS = await res.json();
+  const fav = getActiveFavorite();
   const sel = document.getElementById("selSaved");
-  sel.innerHTML = Object.keys(SAVED_STRATS).length 
-    ? "" 
+  sel.innerHTML = Object.keys(SAVED_STRATS).length
+    ? ""
     : "<option disabled selected>No saved plans</option>";
   Object.keys(SAVED_STRATS).sort().forEach(name => {
-    sel.add(new Option(name, name));
+    const prefix = (fav && fav.source === "saved" && fav.name === name) ? "⭐ " : "";
+    sel.add(new Option(prefix + name, name));
   });
+  await syncFavoriteReference();
 }
 
 async function saveCurrentSandbox() {
@@ -204,25 +340,97 @@ async function deleteSavedStrategy() {
 function showTab(n) {
   document.getElementById("tab1").classList.toggle("active", n === 1);
   document.getElementById("tab2").classList.toggle("active", n === 2);
+  document.getElementById("tab3").classList.toggle("active", n === 3);
   document.getElementById("tabBtn1").classList.toggle("active", n === 1);
   document.getElementById("tabBtn2").classList.toggle("active", n === 2);
+  document.getElementById("tabBtn3").classList.toggle("active", n === 3);
+}
+
+function getActiveFavorite() {
+  const activeKey = DATA?.events_cfg?.active_event_key;
+  return DATA?.events_cfg?.events?.[activeKey]?.favorite_strategy || null;
+}
+
+function updateFavoriteBanner() {
+  const fav = getActiveFavorite();
+  const el = document.getElementById("favBanner");
+  if (!el) return;
+  if (fav && fav.name) {
+    el.style.display = "inline-block";
+    el.textContent = "⭐ Race Favourite: " + fav.name;
+  } else {
+    el.style.display = "none";
+  }
+}
+
+async function saveFavoriteChoice(source, name) {
+  if (!name) return;
+  const res = await fetch("/api/set_favorite", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({source, name})
+  });
+  const out = await res.json();
+  if (!res.ok || !out.ok) { alert(out.error || "Could not set favourite"); return; }
+  const activeKey = DATA.events_cfg.active_event_key;
+  DATA.events_cfg.events[activeKey].favorite_strategy = out.favorite_strategy;
+  await syncFavoriteReference();
+  populateSelectors();
+  await refreshSavedList();
+}
+
+function setFavoriteBaseline() {
+  const idx = parseInt(document.getElementById("selLeft").value, 10);
+  const s = DATA.strategies[idx];
+  if (s) saveFavoriteChoice("baseline", s.name);
+}
+
+function setFavoriteSaved() {
+  const name = document.getElementById("selSaved").value;
+  if (name && SAVED_STRATS[name]) saveFavoriteChoice("saved", name);
+}
+
+async function syncFavoriteReference() {
+  const fav = getActiveFavorite();
+  FAVORITE_REF = null;
+  if (!fav || !fav.name) return;
+  if (fav.source === "baseline") {
+    FAVORITE_REF = DATA.strategies.find(s => s.name === fav.name) || null;
+  } else if (fav.source === "saved" && SAVED_STRATS[fav.name]) {
+    const res = await fetch("/api/simulate_custom", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({stints: SAVED_STRATS[fav.name]})
+    });
+    const out = await res.json();
+    if (out.ok && out.strategy) {
+      out.strategy.name = fav.name;
+      FAVORITE_REF = out.strategy;
+    }
+  }
 }
 
 function populateSelectors() {
   const activeKey = DATA.events_cfg.active_event_key;
   document.getElementById("eventBanner").textContent =
     "— " + DATA.events_cfg.events[activeKey].name;
+  updateFavoriteBanner();
+  const fav = getActiveFavorite();
   const sL = document.getElementById("selLeft");
   const sR = document.getElementById("selRight");
   sL.innerHTML = "";
   sR.innerHTML = "";
+  let defaultLeftIdx = 0;
   DATA.strategies.forEach((s, i) => {
-    const lbl = `#${s.rank} ${s.name} (${s.total_laps}L)`;
+    const isFav = fav && fav.source === "baseline" && fav.name === s.name;
+    if (isFav) defaultLeftIdx = i;
+    const lbl = (isFav ? "⭐ " : "") + "#" + s.rank + " " + s.name + " (" + s.total_laps + "L)";
     sL.add(new Option(lbl, i));
     sR.add(new Option("Load: " + lbl, i));
   });
-  sL.value = 0;
-  sR.value = DATA.strategies.length > 1 ? 1 : 0;
+  sL.value = defaultLeftIdx;
+  sR.value = defaultLeftIdx === 0 ? (DATA.strategies.length > 1 ? 1 : 0) : 0;
+  updateDeltaBanner();
 }
 
 function renderDriverSummary(list) {
@@ -233,26 +441,57 @@ function renderDriverSummary(list) {
   ).join(" | ");
 }
 
+function toggleStintDetail(stintNum) {
+  if (EXPANDED_STINTS.has(stintNum)) EXPANDED_STINTS.delete(stintNum);
+  else EXPANDED_STINTS.add(stintNum);
+  renderLeft();
+  renderSandboxTable();
+}
+
+function renderStintDetailDrawer(st) {
+  const isFirst = st.stint_number === 1;
+  const tireSpan = (st.tire_age_start != null) ? `${st.tire_age_start}L → ${st.tire_age_end}L` : "-";
+  const fuelEndTxt = (st.fuel_end_l != null) ? `${st.fuel_end_l.toFixed(1)}L (res ${DATA.reserve_fuel_l.toFixed(1)}L)` : "-";
+  const saveTxt = (st.fuel_save_l != null) ? `${st.fuel_save_l.toFixed(3)} L/lap` : "0.000 L/lap";
+  const pitTxt = isFirst ? "Race Start (0.0s)" : `${st.pit_loss_s != null ? st.pit_loss_s.toFixed(1) + "s loss" : "-"}`;
+  return `
+    <tr class="detail-row">
+      <td colspan="7">
+        <div class="detail-grid">
+          <div><strong>Clock Window:</strong> ${st.window || "-"}</div>
+          <div><strong>Avg Clean Lap:</strong> ${st.lap_time || "-"}</div>
+          <div><strong>Tire Age:</strong> ${tireSpan}</div>
+          <div><strong>Fuel at Box:</strong> ${fuelEndTxt}</div>
+          <div><strong>LiCo Target:</strong> ${saveTxt}</div>
+          <div><strong>Pit Stop Loss:</strong> ${pitTxt}</div>
+        </div>
+      </td>
+    </tr>`;
+}
+
 function renderLeft() {
   const idx = parseInt(document.getElementById("selLeft").value, 10);
   const s = DATA.strategies[idx];
   document.getElementById("metaLeft").textContent =
     `Total: ${s.total_laps} Laps in ${s.total_time} | ` +
     `Stops: ${s.pit_stops} | Tire Sets: ${s.tire_changes}`;
-  document.getElementById("bodyLeft").innerHTML = s.stints.map(st => `
+  document.getElementById("bodyLeft").innerHTML = s.stints.map(st => {
+    const isOpen = EXPANDED_STINTS.has(st.stint_number);
+    return `
     <tr>
-      <td><strong>S${st.stint_number}</strong></td>
+      <td><span class="stint-toggle" onclick="toggleStintDetail(${st.stint_number})" title="Expand stint details">${isOpen ? "▾" : "▸"} <strong>S${st.stint_number}</strong></span></td>
       <td><strong>${st.driver_name}</strong></td>
-      <td>${st.window}</td>
+      <td>${Number(st.start_fuel_l).toFixed(1)} L</td>
       <td>${st.laps}L</td>
       <td><strong>${st.burn_per_lap.toFixed(3)} L/lap</strong></td>
-      <td>${st.pit_fuel}</td>
+      <td>${st.pit_fuel || "-"}</td>
       <td>${st.stint_number === 1 ? "Start" : (st.change_tires ? "NEW" : "KEEP")}</td>
-    </tr>
-  `).join("");
+    </tr>${isOpen ? renderStintDetailDrawer(st) : ""}`;
+  }).join("");
   document.getElementById("drvSummaryLeft").innerHTML =
     renderDriverSummary(s.driver_summary);
   updateDeltaBanner();
+  renderStrategyDeltaChart();
 }
 
 function loadSandboxFromBaseline() {
@@ -262,11 +501,32 @@ function loadSandboxFromBaseline() {
   CURRENT_CUSTOM = base;
   renderSandboxTable();
   updateDeltaBanner();
+  renderStrategyDeltaChart();
 }
 
 function calcDerivedBurn(st) {
   const usable = Math.max(0.0, st.start_fuel_l - DATA.reserve_fuel_l);
-  return (usable / Math.max(1, st.laps)).toFixed(3);
+  const raw = usable / Math.max(1, st.laps);
+  const maxBurn = DATA.base_fuel_burn_l || raw;
+  return Math.min(raw, maxBurn).toFixed(3);
+}
+
+function setCellPin(idx, field, val = true) {
+  if (idx >= SANDBOX_STINTS.length - 1) return;
+  if (!SANDBOX_STINTS[idx]._pins) SANDBOX_STINTS[idx]._pins = {};
+  SANDBOX_STINTS[idx]._pins[field] = val;
+}
+
+function togglePin(idx, field) {
+  if (idx >= SANDBOX_STINTS.length - 1) return;
+  if (!SANDBOX_STINTS[idx]._pins) SANDBOX_STINTS[idx]._pins = {};
+  SANDBOX_STINTS[idx]._pins[field] = !SANDBOX_STINTS[idx]._pins[field];
+  renderSandboxTable();
+}
+
+function clearAllPins() {
+  SANDBOX_STINTS.forEach(st => { st._pins = {}; });
+  renderSandboxTable();
 }
 
 function renderSandboxTable() {
@@ -276,37 +536,68 @@ function renderSandboxTable() {
     `Stops: ${s.pit_stops} | Tire Sets: ${s.tire_changes}`;
   const drvOpts = DATA.active_roster
     .map(d => `<option value="${d.driver_id}">${d.name}</option>`).join("");
-  document.getElementById("bodyRight").innerHTML = SANDBOX_STINTS.map((st, idx) => `
+  const lastIdx = SANDBOX_STINTS.length - 1;
+  document.getElementById("bodyRight").innerHTML = SANDBOX_STINTS.map((st, idx) => {
+    const isLast = idx === lastIdx;
+    const isOpen = EXPANDED_STINTS.has(st.stint_number);
+    const pins = isLast ? {} : (st._pins || {});
+    const pinIcon = (field) => isLast
+      ? '<span class="pin-tag" title="Final stint remains flexible for checkered flag">🔓</span>'
+      : '<span class="pin-tag" onclick="togglePin(' + idx + ', \'' + field + '\')" title="' + (pins[field] ? 'Pinned (click to unlock)' : 'Flexible (click to pin)') + '">' + (pins[field] ? '📌' : '🔓') + '</span>';
+    return `
     <tr>
       <td><strong>S${st.stint_number}</strong></td>
-      <td><select onchange="SANDBOX_STINTS[${idx}].driver_id=parseInt(this.value)">
+      <td class="${pins.driver ? 'pinned-td' : ''}"><select class="${pins.driver ? 'pinned-cell' : ''}" onchange="SANDBOX_STINTS[${idx}].driver_id=parseInt(this.value); setCellPin(${idx}, 'driver'); renderSandboxTable();">
         ${drvOpts.replace(`value="${st.driver_id}"`, `value="${st.driver_id}" selected`)}
-      </select></td>
-      <td><input type="number" step="1" min="5" max="${DATA.tank_capacity_l}"
-           style="width:62px;" value="${st.start_fuel_l}"
-           onchange="updateStartFuel(${idx}, this.value)"></td>
-      <td>
+      </select>${pinIcon('driver')}</td>
+      <td class="${pins.fuel ? 'pinned-td' : ''}" style="white-space:nowrap;">
+        <button class="btn btn-sm" onclick="adjFuel(${idx}, -1)">-</button>
+        <input type="number" step="1" min="5" max="${DATA.tank_capacity_l}"
+               class="${pins.fuel ? 'pinned-cell' : ''}" style="width:52px; text-align:center;" value="${st.start_fuel_l}"
+               onchange="updateStartFuel(${idx}, this.value)">
+        <button class="btn btn-sm" onclick="adjFuel(${idx}, 1)">+</button>
+        ${pinIcon('fuel')}
+      </td>
+      <td class="${pins.laps ? 'pinned-td' : ''}" style="white-space:nowrap;">
         <button class="btn btn-sm" onclick="adjLaps(${idx}, -1)">-</button>
-        <strong style="margin:0 4px;">${st.laps}</strong>
+        <input type="number" step="1" min="1" max="200"
+               class="${pins.laps ? 'pinned-cell' : ''}" style="width:46px; text-align:center;" value="${st.laps}"
+               onchange="updateLaps(${idx}, this.value)">
         <button class="btn btn-sm" onclick="adjLaps(${idx}, 1)">+</button>
+        ${pinIcon('laps')}
       </td>
       <td><strong>${calcDerivedBurn(st)} L/lap</strong></td>
-      <td>${idx === 0 ? "Start" :
+      <td>${st.pit_fuel || "-"}</td>
+      <td class="${pins.tires ? 'pinned-td' : ''}">${idx === 0 ? "Start" :
         `<input type="checkbox" ${st.change_tires ? "checked" : ""}
-         onchange="SANDBOX_STINTS[${idx}].change_tires=this.checked">`}</td>
-    </tr>
-  `).join("");
+         onchange="SANDBOX_STINTS[${idx}].change_tires=this.checked; setCellPin(${idx}, 'tires'); renderSandboxTable();">${pinIcon('tires')}`}</td>
+    </tr>${isOpen ? renderStintDetailDrawer(st) : ""}`;
+  }).join("");
   document.getElementById("drvSummaryRight").innerHTML =
     renderDriverSummary(s.driver_summary);
 }
 function updateStartFuel(idx, val) {
-  SANDBOX_STINTS[idx].start_fuel_l = parseFloat(val || DATA.tank_capacity_l);
+  const parsed = parseFloat(val);
+  const clamped = Math.min(DATA.tank_capacity_l, Math.max(5, isNaN(parsed) ? DATA.tank_capacity_l : parsed));
+  SANDBOX_STINTS[idx].start_fuel_l = Math.round(clamped * 10) / 10;
+  setCellPin(idx, "fuel");
+  renderSandboxTable();
+}
+
+function adjFuel(idx, delta) {
+  const cur = parseFloat(SANDBOX_STINTS[idx].start_fuel_l || DATA.tank_capacity_l);
+  updateStartFuel(idx, cur + delta);
+}
+
+function updateLaps(idx, val) {
+  const parsed = parseInt(val, 10);
+  SANDBOX_STINTS[idx].laps = Math.max(1, isNaN(parsed) ? 1 : parsed);
+  setCellPin(idx, "laps");
   renderSandboxTable();
 }
 
 function adjLaps(idx, delta) {
-  SANDBOX_STINTS[idx].laps = Math.max(1, SANDBOX_STINTS[idx].laps + delta);
-  renderSandboxTable();
+  updateLaps(idx, SANDBOX_STINTS[idx].laps + delta);
 }
 
 function addSandboxStint() {
@@ -342,22 +633,70 @@ async function recalcSandbox() {
   SANDBOX_STINTS = out.strategy.stints;
   renderSandboxTable();
   updateDeltaBanner();
+  renderStrategyDeltaChart();
 }
 
 function updateDeltaBanner() {
   if (!CURRENT_CUSTOM) return;
-  const idx = parseInt(document.getElementById("selLeft").value, 10);
-  const left = DATA.strategies[idx];
+  const fav = getActiveFavorite();
+  const ref = FAVORITE_REF || DATA.strategies[0];
+  if (!ref) return;
+  const refLabel = FAVORITE_REF ? `⭐ Favourite (${ref.name})` : `#1 Fastest (${ref.name})`;
   const right = CURRENT_CUSTOM;
-  const lapDiff = right.total_laps - left.total_laps;
-  const timeDiff = right.total_time_s - left.total_time_s;
+  const lapDiff = right.total_laps - ref.total_laps;
+  const timeDiff = right.total_time_s - ref.total_time_s;
   const msg = lapDiff !== 0
     ? `Sandbox completes <strong>${Math.abs(lapDiff)} ` +
-      `${lapDiff > 0 ? "MORE" : "FEWER"} lap(s)</strong> than Baseline`
+      `${lapDiff > 0 ? "MORE" : "FEWER"} lap(s)</strong> than ${refLabel}`
     : `Sandbox is <strong>${Math.abs(timeDiff).toFixed(1)}s ` +
-      `${timeDiff <= 0 ? "FASTER" : "SLOWER"}</strong> than Baseline`;
+      `${timeDiff <= 0 ? "FASTER" : "SLOWER"}</strong> than ${refLabel}`;
   document.getElementById("deltaStrip").innerHTML =
     `<span><strong>Head-to-Head Comparison:</strong> ${msg}</span>`;
+}
+
+const STRAT_COLORS = ["#2ca02c", "#1f77b4", "#ff7f0e", "#9467bd", "#17becf", "#e377c2", "#8c564b", "#7f7f7f"];
+
+function renderStrategyDeltaChart() {
+  const el = document.getElementById("strategyDeltaChart");
+  if (!el || typeof Plotly === "undefined" || !DATA || !DATA.strategies || !DATA.strategies.length) return;
+
+  const best = DATA.strategies[0];
+  if (best.ref_avg_lap_s) {
+    document.getElementById("deltaChartTitle").textContent =
+      `Lap-by-Lap Cumulative Delta vs. #1 Optimal Avg Race Pace (${best.ref_avg_lap_s.toFixed(3)}s/lap)`;
+  }
+
+  const traces = DATA.strategies.slice(0, 8).map((s, idx) => ({
+    x: s.lap_delta_trace?.laps || [],
+    y: s.lap_delta_trace?.deltas || [],
+    mode: "lines",
+    name: `#${s.rank} ${s.name} (${s.total_laps}L)`,
+    line: { color: STRAT_COLORS[idx % STRAT_COLORS.length], width: idx === 0 ? 3 : 1.7 },
+    visible: idx < 4 ? true : "legendonly"
+  }));
+
+  const showWhatIf = document.getElementById("chkShowWhatIf")?.checked ?? true;
+  if (showWhatIf && CURRENT_CUSTOM && CURRENT_CUSTOM.lap_delta_trace) {
+    const deltaTxt = CURRENT_CUSTOM.lap_diff_to_best !== 0
+      ? `${CURRENT_CUSTOM.lap_diff_to_best > 0 ? "+" : ""}${CURRENT_CUSTOM.lap_diff_to_best}L`
+      : `${CURRENT_CUSTOM.delta_to_best_s >= 0 ? "+" : ""}${CURRENT_CUSTOM.delta_to_best_s.toFixed(1)}s`;
+    traces.push({
+      x: CURRENT_CUSTOM.lap_delta_trace.laps,
+      y: CURRENT_CUSTOM.lap_delta_trace.deltas,
+      mode: "lines",
+      name: `★ What-If Sandbox (${CURRENT_CUSTOM.total_laps}L | ${deltaTxt})`,
+      line: { color: "#111111", width: 2.8, dash: "dash" }
+    });
+  }
+
+  Plotly.react(el, traces, {
+    template: "plotly_white",
+    margin: { l: 58, r: 20, t: 16, b: 70 },
+    hovermode: "x unified",
+    xaxis: { title: "Race Lap Number" },
+    yaxis: { title: "Cum. Delta vs #1 Avg Pace (s)", zeroline: true, zerolinecolor: "#888", zerolinewidth: 1 },
+    legend: { orientation: "h", y: -0.22, x: 0.5, xanchor: "center" }
+  }, { responsive: true });
 }
 
 function renderRosterAndEvent() {
@@ -390,6 +729,7 @@ function renderRosterAndEvent() {
   });
   evSel.value = DATA.events_cfg.active_event_key;
   renderEventParticipants();
+  renderRoleMatrix();
 }
 
 function addMemberRow() {
@@ -407,6 +747,15 @@ function renderEventParticipants() {
   const key = document.getElementById("eventSelect").value;
   DATA.events_cfg.active_event_key = key;
   const ev = DATA.events_cfg.events[key];
+  const licoSel = document.getElementById("licoProfileSelect");
+  if (licoSel && DATA.lico_profiles) {
+    licoSel.innerHTML = "";
+    Object.entries(DATA.lico_profiles).forEach(([pid, meta]) => {
+      licoSel.add(new Option(meta.label || pid, pid));
+    });
+    if (ev.LICO_PROFILE_ID) licoSel.value = ev.LICO_PROFILE_ID;
+  }
+  renderLicoLab();
   const byId = {};
   (ev.participants || []).forEach(p => byId[p.driver_id] = p);
 
@@ -431,8 +780,37 @@ function renderEventParticipants() {
   }).join("");
 }
 
+function renderRoleMatrix() {
+  const head = document.getElementById("roleMatrixHead");
+  const body = document.getElementById("roleMatrixBody");
+  if (!head || !body || !DATA || !DATA.role_matrix) return;
+
+  const labels = {
+    simulate: "Run What-If Sandbox",
+    save_new: "Save New Strategies",
+    build_lico: "Build New LiCo Profiles",
+    overwrite_existing: "Overwrite Existing Profiles/Plans",
+    delete: "Delete Profiles/Plans",
+    edit_roster: "Edit Roster & Event Lineup",
+  };
+  const roles = Object.keys(DATA.role_matrix);
+  const permKeys = Object.keys(DATA.role_matrix[roles[0]] || {});
+
+  head.innerHTML = `<tr><th style="text-align:left;">Role</th>${permKeys.map(k => `<th>${labels[k] || k}</th>`).join("")}</tr>`;
+  body.innerHTML = roles.map(r => {
+    const isCurrent = r === DATA.role;
+    const cells = permKeys.map(k => DATA.role_matrix[r][k]
+      ? '<td><span class="badge-ok">✅ Allowed</span></td>'
+      : '<td><span class="badge-warn">🔒 Denied</span></td>'
+    ).join("");
+    return `<tr style="${isCurrent ? 'background:#e8f5e9;' : ''}"><td style="text-align:left;"><strong>${r}</strong>${isCurrent ? ' <span class="badge-ok">Active</span>' : ''}</td>${cells}</tr>`;
+  }).join("");
+}
+
 async function saveAndReoptimize() {
   const key = document.getElementById("eventSelect").value;
+  const licoSel = document.getElementById("licoProfileSelect");
+  if (licoSel && licoSel.value) DATA.events_cfg.events[key].LICO_PROFILE_ID = licoSel.value;
   const chks = [...document.querySelectorAll(".part-chk")];
   const wts = Object.fromEntries(
     [...document.querySelectorAll(".part-wt")].map(el => [el.dataset.did, parseFloat(el.value || "1.0")])
@@ -465,6 +843,97 @@ async function saveAndReoptimize() {
   renderLeft();
   loadSandboxFromBaseline();
   showTab(1);
+}
+
+function renderLicoLab() {
+  const tbody = document.getElementById("licoProfilesBody");
+  if (!tbody || !DATA || !DATA.lico_profiles) return;
+  const activePid = DATA.events_cfg.events[DATA.events_cfg.active_event_key]?.LICO_PROFILE_ID;
+  tbody.innerHTML = Object.entries(DATA.lico_profiles).map(([pid, m]) => `
+    <tr style="${pid === activePid ? 'background:#e8f5e9;' : ''}">
+      <td style="text-align:left;"><strong>${m.label || pid}</strong><br><span style="font-size:11px;color:#6c757d;">ID: ${pid} | ${m.source_ibt || ''} (${m.created_at || ''})</span></td>
+      <td>${m.fastest_time_s ? m.fastest_time_s.toFixed(3) + 's' : '-'}</td>
+      <td>${m.base_fuel_burn_l ? m.base_fuel_burn_l.toFixed(3) + ' L' : '-'}</td>
+      <td><strong>${m.max_lico_target_l ? m.max_lico_target_l.toFixed(3) + ' L' : '-'}</strong></td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-sm" onclick="showLicoPlots('${pid}')">Show Plots</button>
+        <button class="btn btn-sm btn-green" onclick="prefillLicoForm('${pid}')">Load Inputs</button>
+        <button class="btn btn-sm btn-red" onclick="deleteLicoProfile('${pid}')">Del</button>
+      </td>
+    </tr>
+  `).join("");
+  applyRolePermissions();
+}
+
+function prefillLicoForm(pid) {
+  const m = DATA.lico_profiles[pid];
+  if (!m) return;
+  document.getElementById("licoCar").value = m.car_name || "";
+  document.getElementById("licoTrack").value = m.track_name || "";
+  document.getElementById("licoSetup").value = m.setup_name || "";
+  document.getElementById("licoCond").value = m.track_condition || "Dry";
+  document.getElementById("licoRoll").value = m.rolling_decel || 0.35;
+  document.getElementById("licoDrag").value = m.drag_coeff || 0.00056;
+  document.getElementById("licoMaxSave").value = m.requested_max_lico_l || 1.50;
+  document.getElementById("licoProfileId").value = pid;
+}
+
+function showLicoPlots(pid) {
+  document.getElementById("licoStatusMsg").textContent = `Opening interactive plots for ${pid}...`;
+  window.open(`/api/lico_plot?profile_id=${encodeURIComponent(pid)}`, "_blank");
+}
+
+async function buildLicoProfile(showCharts) {
+  const fileInput = document.getElementById("licoIbtFile");
+  const file = fileInput.files[0];
+  if (!file) {
+    alert("Please choose an .ibt telemetry file first.");
+    return;
+  }
+  const statusEl = document.getElementById("licoStatusMsg");
+  statusEl.textContent = "Parsing .ibt & computing LiCo curve (please wait)...";
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.byteLength; i += 8192) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  }
+  const res = await fetch("/api/build_lico", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      ibt_base64: btoa(bin),
+      ibt_filename: file.name,
+      car_name: document.getElementById("licoCar").value,
+      track_name: document.getElementById("licoTrack").value,
+      setup_name: document.getElementById("licoSetup").value,
+      track_condition: document.getElementById("licoCond").value,
+      rolling_decel: parseFloat(document.getElementById("licoRoll").value),
+      drag_coeff: parseFloat(document.getElementById("licoDrag").value),
+      max_lico_target_l: parseFloat(document.getElementById("licoMaxSave").value),
+      profile_id: document.getElementById("licoProfileId").value.trim(),
+      show_charts: showCharts
+    })
+  });
+  const out = await res.json();
+  if (!out.ok) {
+    statusEl.textContent = "Error: " + out.error;
+    return;
+  }
+  DATA.lico_profiles = out.lico_profiles;
+  statusEl.textContent = `Saved profile: ${out.profile_id}`;
+  renderEventParticipants();
+}
+
+async function deleteLicoProfile(pid) {
+  if (!confirm(`Delete LiCo profile '${pid}'?`)) return;
+  const res = await fetch("/api/delete_lico_profile", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({profile_id: pid})
+  });
+  const out = await res.json();
+  if (out.ok) { DATA.lico_profiles = out.lico_profiles; renderEventParticipants(); }
 }
 
 init();

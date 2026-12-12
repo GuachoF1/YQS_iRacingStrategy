@@ -4,12 +4,15 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 from driver_roster import DriverEntry
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("PITWALL_DATA_DIR", BASE_DIR)
+
+
 
 @dataclass
 class CarTrackProfile:
     name: str
-    cache_file: str
-    IBT_FILE_PATH: str
+    LICO_PROFILE_ID: str
     RACE_DURATION_MIN: float
     TANK_CAPACITY_L: float
     RESERVE_FUEL_L: float
@@ -19,8 +22,6 @@ class CarTrackProfile:
     TIRES_CONCURRENT_WITH_FUEL: bool
     MAX_STINT_LAPS_TIRES: Optional[int]
     TARGET_FUEL_SAVE_PER_LAP: float
-    ROLLING_DECEL: float
-    DRAG_COEFF: float
     MAX_LICO_TARGET_L: float = 0.60
     OUTLAP_WARMUP_PENALTY_S: float = 1.2
     TIRE_DEG_LINEAR_S_PER_LAP: float = 0.035
@@ -33,11 +34,12 @@ class CarTrackProfile:
     WEATHER_PACE_MULTIPLIER: float = 1.0
     DRIVER_SWAP_TIME_S: float = 15.0
     TEAM_ROSTER: List[DriverEntry] = field(default_factory=list)
+    favorite_strategy: dict = field(default_factory=dict)
 
 
 def load_active_profile(
-    events_path: str = "events_config.json",
-    members_path: str = "team_members.json",
+    events_path: str = os.path.join(DATA_DIR, "events_config.json"),
+    members_path: str = os.path.join(DATA_DIR, "team_members.json"),
 ) -> CarTrackProfile:
     with open(events_path, "r", encoding="utf-8") as f:
         ev_data = json.load(f)

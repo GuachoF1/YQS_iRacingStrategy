@@ -4,8 +4,8 @@
     "name": "Guacho",
     "role": "Veteran",
     "default_pace_delta_s": 0,
-    "default_max_consecutive_stints": 3,
-    "default_min_rest_stints": 2
+    "default_max_consecutive_stints": 2,
+    "default_min_rest_stints": 1
   },
   {
     "driver_id": 100002,
@@ -13,7 +13,7 @@
     "role": "Veteran",
     "default_pace_delta_s": 0.15,
     "default_max_consecutive_stints": 2,
-    "default_min_rest_stints": 2
+    "default_min_rest_stints": 1
   },
   {
     "driver_id": 100003,

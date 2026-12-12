@@ -191,7 +191,88 @@ def compute_track_xy(lap_df):
     return None, None
 
 
-def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save):
+def _build_map_lico_segments(tx_full, ty_full, mask):
+    """Full-resolution (x, y) coordinates with None separators so short coasting zones never vanish."""
+    if tx_full is None or mask is None:
+        return [], []
+    m = np.asarray(mask, dtype=bool)
+    xs, ys = [], []
+    in_seg = False
+    for i in range(len(m)):
+        if m[i]:
+            xs.append(round(float(tx_full[i]), 1))
+            ys.append(round(float(ty_full[i]), 1))
+            in_seg = True
+        elif in_seg:
+            xs.append(None)
+            ys.append(None)
+            in_seg = False
+    return xs, ys
+
+
+def _build_zone_overlays(dist_full, tx_full, ty_full, mask, zones, base_annotations, title_text, has_map):
+    """Builds dynamic Plotly shapes (orange vrects) & annotations (speed labels + map Z-callouts) for a slider point."""
+    shapes = []
+    annotations = [dict(a) for a in base_annotations]
+    if annotations:
+        annotations[0]["text"] = title_text
+
+    if mask is None:
+        return shapes, annotations
+
+    m = np.asarray(mask, dtype=bool)
+    z_list = zones or []
+    in_zone, s_idx, z_i = False, 0, 0
+    for i in range(len(m)):
+        if m[i] and not in_zone:
+            in_zone, s_idx = True, i
+        elif not m[i] and in_zone:
+            in_zone = False
+            info = z_list[z_i] if z_i < len(z_list) else None
+            z_i += 1
+            shapes.append({
+                "type": "rect",
+                "xref": "x",
+                "yref": "y domain",
+                "x0": float(dist_full[s_idx]),
+                "x1": float(dist_full[i]),
+                "y0": 0.0,
+                "y1": 1.0,
+                "fillcolor": "#ff7f0e",
+                "opacity": 0.16,
+                "layer": "below",
+                "line": {"width": 0},
+            })
+            if info:
+                annotations.append({
+                    "x": 0.5 * (float(dist_full[s_idx]) + float(dist_full[i])),
+                    "y": 1.0,
+                    "xref": "x",
+                    "yref": "y domain",
+                    "text": f"<b>{info['zone_efficiency_L_per_s']:.2f} L/s</b><br>({info['lift_before_brake_m']:.0f}m)",
+                    "showarrow": False,
+                    "yanchor": "top",
+                    "font": {"size": 9, "color": "#b35900"},
+                })
+                if has_map and tx_full is not None:
+                    mi = (s_idx + i) // 2
+                    annotations.append({
+                        "x": float(tx_full[mi]),
+                        "y": float(ty_full[mi]),
+                        "xref": "x2",
+                        "yref": "y2",
+                        "text": f"Z{info['zone_id']:02d}: {info['zone_efficiency_L_per_s']:.2f}",
+                        "showarrow": True,
+                        "arrowhead": 0,
+                        "ax": 16,
+                        "ay": -12,
+                        "font": {"size": 9, "color": "#b35900"},
+                        "bgcolor": "rgba(255,255,255,0.85)",
+                    })
+    return shapes, annotations
+
+
+def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save, return_html=False):
     step = 4
     dist_full = lap_df['LapDist'].values
     dist = dist_full[::step]
@@ -202,13 +283,36 @@ def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save):
     tx_full, ty_full = compute_track_xy(lap_df)
     has_map = tx_full is not None
 
+    # Build slider steps from Pareto points (falls back to single opt_res point if sim_speed not attached)
+    slider_pts = [pt for pt in fuel_curve if "sim_speed" in pt]
+    if not slider_pts:
+        slider_pts = [{
+            "target_fuel_l": target_fuel_save,
+            "fuel_saved": opt_res["total_fuel_saved"],
+            "time_loss": opt_res["total_time_loss"],
+            "sim_speed": opt_res["sim_speed"],
+            "coasting_mask": opt_res["coasting_mask"],
+            "zone_summaries": opt_res.get("zone_summaries", []),
+        }]
+
+    init_idx = min(
+        range(len(slider_pts)),
+        key=lambda i: abs(slider_pts[i]["fuel_saved"] - target_fuel_save),
+    )
+    init_pt = slider_pts[init_idx]
+    init_sim_kmh = (np.asarray(init_pt["sim_speed"]) * 3.6)[::step]
+    init_title = (
+        f"Speed Trace (Target: {init_pt['target_fuel_l']:.2f} L | "
+        f"Saved: {init_pt['fuel_saved']:.3f} L | +{init_pt['time_loss']:.3f}s)"
+    )
+
     if has_map:
         tx, ty = tx_full[::step], ty_full[::step]
         fig = make_subplots(
             rows=2, cols=2,
             specs=[[{"colspan": 1}, {"rowspan": 2}], [{"colspan": 1}, None]],
             subplot_titles=(
-                f"Speed Trace (Target: {target_fuel_save:.3f} L | Saved: {opt_res['total_fuel_saved']:.3f} L | +{opt_res['total_time_loss']:.3f}s)",
+                init_title,
                 "Circuit Map & LiCo Zones (Hover Synced)",
                 "Pareto Frontier: Fuel Saved vs. Time Lost (Log X-Axis)"
             ),
@@ -216,26 +320,15 @@ def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save):
             horizontal_spacing=0.06, vertical_spacing=0.14
         )
     else:
-        fig = make_subplots(rows=2, cols=1, row_heights=[0.60, 0.40], vertical_spacing=0.14)
+        fig = make_subplots(
+            rows=2, cols=1,
+            subplot_titles=(init_title, "Pareto Frontier: Fuel Saved vs. Time Lost (Log X-Axis)"),
+            row_heights=[0.60, 0.40],
+            vertical_spacing=0.14,
+        )
 
-    fig.add_trace(go.Scatter(x=dist, y=ref_kmh, name="Reference", mode="lines", line=dict(color="#1f77b4", width=2)), row=1, col=1)
-    fig.add_trace(go.Scatter(x=dist, y=sim_kmh, name="LiCo Sim", mode="lines", line=dict(color="#ff7f0e", width=2, dash="dash")), row=1, col=1)
-
-    zone_spans, in_zone, s_idx, z_i = [], False, 0, 0
-    for i in range(len(dist_full)):
-        if coasting[i] and not in_zone:
-            in_zone, s_idx = True, i
-        elif not coasting[i] and in_zone:
-            in_zone = False
-            info = zones[z_i] if z_i < len(zones) else None
-            z_i += 1
-            zone_spans.append((s_idx, i, info))
-            lbl = f"<b>{info['zone_efficiency_L_per_s']:.2f} L/s</b><br>({info['lift_before_brake_m']:.0f}m)" if info else ""
-            fig.add_vrect(
-                x0=dist_full[s_idx], x1=dist_full[i], fillcolor="#ff7f0e", opacity=0.16,
-                layer="below", line_width=0, annotation_text=lbl, annotation_position="top",
-                annotation_font=dict(size=9, color="#b35900"), row=1, col=1
-            )
+    fig.add_trace(go.Scatter(x=dist, y=ref_kmh, name="Reference", mode="lines", line=dict(color="#1f77b4", width=2.2), zorder=2), row=1, col=1)
+    fig.add_trace(go.Scatter(x=dist, y=init_sim_kmh, name="LiCo Sim", mode="lines", line=dict(color="#ff7f0e", width=2, dash="solid"), zorder=1), row=1, col=1)
 
     valid_pts = [pt for pt in fuel_curve if pt["time_loss"] > 0]
     fig.add_trace(go.Scatter(
@@ -243,28 +336,22 @@ def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save):
         name="Pareto Frontier", mode="lines+markers", marker=dict(size=8, color="#2ca02c"), line=dict(color="#2ca02c", width=2)
     ), row=2, col=1)
 
-    if opt_res["total_time_loss"] > 0:
-        fig.add_trace(go.Scatter(
-            x=[opt_res["total_time_loss"]], y=[opt_res["total_fuel_saved"]],
-            name="Selected Target", mode="markers", marker=dict(size=14, color="#d62728", symbol="star")
-        ), row=2, col=1)
+    star_trace_idx = len(fig.data)
+    fig.add_trace(go.Scatter(
+        x=[max(init_pt["time_loss"], 1e-4)], y=[init_pt["fuel_saved"]],
+        name="Selected Target", mode="markers", marker=dict(size=14, color="#d62728", symbol="star")
+    ), row=2, col=1)
 
     if has_map:
         track_idx = len(fig.data)
         fig.add_trace(go.Scatter(x=tx, y=ty, name="Track", mode="lines", line=dict(color="#aeb6bf", width=5)), row=1, col=2)
 
-        for si, ei, info in zone_spans:
-            fig.add_trace(go.Scatter(
-                x=tx_full[si:ei + 1], y=ty_full[si:ei + 1], mode="lines",
-                line=dict(color="#ff7f0e", width=8), showlegend=False
-            ), row=1, col=2)
-            if info:
-                mi = (si + ei) // 2
-                fig.add_annotation(
-                    x=tx_full[mi], y=ty_full[mi], text=f"Z{info['zone_id']:02d}: {info['zone_efficiency_L_per_s']:.2f}",
-                    showarrow=True, arrowhead=0, ax=16, ay=-12, font=dict(size=9, color="#b35900"),
-                    bgcolor="rgba(255,255,255,0.85)", row=1, col=2
-                )
+        init_lx, init_ly = _build_map_lico_segments(tx_full, ty_full, init_pt.get("coasting_mask", coasting))
+        map_lico_idx = len(fig.data)
+        fig.add_trace(go.Scatter(
+            x=init_lx, y=init_ly, name="Active LiCo Zones", mode="lines",
+            line=dict(color="#ff7f0e", width=8), connectgaps=False, hoverinfo="skip"
+        ), row=1, col=2)
 
         fig.add_trace(go.Scatter(x=[tx[0]], y=[ty[0]], name="Start/Finish", mode="markers", marker=dict(size=10, color="#111", symbol="square")), row=1, col=2)
         cursor_idx = len(fig.data)
@@ -273,30 +360,106 @@ def plot_validation_charts(lap_df, opt_res, fuel_curve, target_fuel_save):
         fig.update_xaxes(visible=False, scaleanchor="y2", scaleratio=1, row=1, col=2)
         fig.update_yaxes(visible=False, row=1, col=2)
 
-    fig.update_xaxes(title_text="Track Distance (m)", row=1, col=1)
-    fig.update_xaxes(title_text="Lap Time Lost (s — Log Scale)", type="log", row=2, col=1)
-    fig.update_yaxes(title_text="Speed (km/h)", range=[0, max(ref_kmh) * 1.14], row=1, col=1)
-    fig.update_yaxes(title_text="Fuel Saved (L/lap)", row=2, col=1)
-    fig.update_layout(height=850, template="plotly_white", hovermode="closest", legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+    base_annotations = [a.to_plotly_json() for a in fig.layout.annotations]
+    init_shapes, init_annotations = _build_zone_overlays(
+        dist_full, tx_full, ty_full,
+        init_pt.get("coasting_mask", coasting),
+        init_pt.get("zone_summaries", zones),
+        base_annotations, init_title, has_map,
+    )
+    fig.update_layout(shapes=init_shapes, annotations=init_annotations)
+
+    # Interactive slider updating speed trace, Pareto star, map segments, shaded vrects, and efficiency labels
+    steps_ui, slider_js_data = [], []
+    for pt in slider_pts:
+        s_kmh = np.round((np.asarray(pt["sim_speed"]) * 3.6)[::step], 2).tolist()
+        t_loss = max(float(pt["time_loss"]), 1e-4)
+        f_save = float(pt["fuel_saved"])
+        new_title = (
+            f"Speed Trace (Target: {pt['target_fuel_l']:.2f} L | "
+            f"Saved: {f_save:.3f} L | +{pt['time_loss']:.3f}s)"
+        )
+        p_mask = pt.get("coasting_mask")
+        p_zones = pt.get("zone_summaries", [])
+        lx, ly = _build_map_lico_segments(tx_full, ty_full, p_mask) if has_map else ([], [])
+        p_shapes, p_annots = _build_zone_overlays(
+            dist_full, tx_full, ty_full, p_mask, p_zones,
+            base_annotations, new_title, has_map,
+        )
+        slider_js_data.append({
+            "s_kmh": s_kmh,
+            "t_loss": t_loss,
+            "f_save": f_save,
+            "title": new_title,
+            "lx": lx,
+            "ly": ly,
+            "shapes": p_shapes,
+            "annotations": p_annots,
+        })
+        steps_ui.append(dict(
+            method="skip",
+            label=f"{f_save:.2f}L",
+            args=[],
+        ))
+
+    sliders = [dict(
+        active=init_idx,
+        currentvalue={"prefix": "LiCo Fuel Saving Target: ", "font": {"size": 13}},
+        pad={"t": 55, "b": 10},
+        steps=steps_ui,
+    )] if len(steps_ui) > 1 else []
+
+    spike_style = dict(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1, spikecolor="#6c757d", spikedash="dash")
+    fig.update_xaxes(title_text="Track Distance (m)", **spike_style, row=1, col=1)
+    fig.update_xaxes(title_text="Lap Time Lost (s — Log Scale)", type="log", **spike_style, row=2, col=1)
+    fig.update_yaxes(title_text="Speed (km/h)", range=[0, max(ref_kmh) * 1.14], **spike_style, row=1, col=1)
+    fig.update_yaxes(title_text="Fuel Saved (L/lap)", **spike_style, row=2, col=1)
+    fig.update_layout(
+        height=920, template="plotly_white", hovermode="closest",
+        sliders=sliders,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
 
     if not has_map:
+        if return_html:
+            return fig.to_html(full_html=True, include_plotlyjs="cdn")
         fig.show()
         return
 
     post_script = f"""
     var gd = document.getElementsByClassName('plotly-graph-div')[0];
     var tx = {json.dumps(np.round(tx, 1).tolist())}, ty = {json.dumps(np.round(ty, 1).tolist())};
+    var SLIDER_DATA = {json.dumps(slider_js_data)};
     var busy = false, lastIdx = -1;
+
+    gd.on('plotly_sliderchange', function(e) {{
+        var idx = (e.step && typeof e.step._index === 'number') ? e.step._index : e.slider.active;
+        var d = SLIDER_DATA[idx];
+        if (!d) return;
+        Plotly.restyle(gd, {{y: [d.s_kmh]}}, [1]);
+        Plotly.restyle(gd, {{x: [[d.t_loss]], y: [[d.f_save]]}}, [{star_trace_idx}]);
+        Plotly.restyle(gd, {{x: [d.lx], y: [d.ly]}}, [{map_lico_idx}]);
+        Plotly.relayout(gd, {{shapes: d.shapes, annotations: d.annotations}});
+    }});
+
     gd.on('plotly_hover', function(d) {{
         var p = d.points[0];
         if ((p.curveNumber === 0 || p.curveNumber === 1 || p.curveNumber === {track_idx}) && !busy && p.pointIndex !== lastIdx) {{
             busy = true; lastIdx = p.pointIndex;
             requestAnimationFrame(function() {{
-                Plotly.restyle(gd, {{x: [[tx[lastIdx]]], y: [[ty[lastIdx]]]}}, [{cursor_idx}]).then(function() {{ busy = false; }});
+                Plotly.restyle(gd, {{x: [[tx[lastIdx]]], y: [[ty[lastIdx]]]}}, [{cursor_idx}]).then(function() {{
+                    if (p.curveNumber === {track_idx}) {{
+                        Plotly.Fx.hover(gd, [{{curveNumber: 0, pointNumber: lastIdx}}, {{curveNumber: 1, pointNumber: lastIdx}}]);
+                    }}
+                    busy = false;
+                }});
             }});
         }}
     }});
     """
+    if return_html:
+        html_out = fig.to_html(full_html=True, include_plotlyjs="cdn")
+        return html_out.replace("</body>", f"<script>{post_script}</script></body>")
     fig.show(post_script=post_script)
 
 def format_hms(seconds):
