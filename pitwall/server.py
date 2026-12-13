@@ -9,8 +9,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from config import load_active_profile
-from lico_builder import (
+from config.settings import load_active_profile
+from telemetry.lico_builder import (
     LICO_INDEX_FILE,
     LICO_PROFILES_DIR,
     build_and_save_lico_profile,
@@ -18,9 +18,9 @@ from lico_builder import (
     load_lico_profile,
     render_saved_lico_plot_html,
 )
-from pace_model import PaceModel
-from driver_roster import DriverEntry, hydrate_roster_from_json, summarize_driver_times
-from strategy_optimizer import (
+from strategy_solver.pace_model import PaceModel
+from config.driver_roster import DriverEntry, hydrate_roster_from_json, summarize_driver_times
+from strategy_solver.strategy_optimizer import (
     StintConfig,
     StrategyResult,
     evaluate_endurance_strategies,
@@ -31,11 +31,11 @@ from strategy_optimizer import (
 STATE = {}
 
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.environ.get("PITWALL_DATA_DIR", BASE_DIR)
-SAVED_STRATEGIES_FILE = os.path.join(DATA_DIR, "saved_strategies.json")
-EVENTS_CONFIG_FILE = os.path.join(DATA_DIR, "events_config.json")
-TEAM_MEMBERS_FILE = os.path.join(DATA_DIR, "team_members.json")
+SAVED_STRATEGIES_FILE = os.path.join(DATA_DIR, "data/saved_strategies.json")
+EVENTS_CONFIG_FILE = os.path.join(DATA_DIR, "config/events_config.json")
+TEAM_MEMBERS_FILE = os.path.join(DATA_DIR, "config/team_members.json")
 DRIVER_PROFILES_FILE = os.path.join(DATA_DIR, "driver_profiles.json")
 
 PITWALL_OWNER_PASSWORD = os.environ.get("PITWALL_OWNER_PASSWORD", "").strip()
@@ -69,13 +69,13 @@ def ensure_data_dir_seeded():
     os.makedirs(DATA_DIR, exist_ok=True)
     if os.path.abspath(DATA_DIR) == os.path.abspath(BASE_DIR):
         return
-    for fname in ("events_config.json", "team_members.json", "driver_profiles.json", "saved_strategies.json"):
+    for fname in ("config/events_config.json", "config/team_members.json", "driver_profiles.json", "data/saved_strategies.json"):
         src = os.path.join(BASE_DIR, fname)
         dst = os.path.join(DATA_DIR, fname)
         if os.path.exists(src) and not os.path.exists(dst):
             shutil.copy2(src, dst)
-    src_lico = os.path.join(BASE_DIR, "lico_profiles")
-    dst_lico = os.path.join(DATA_DIR, "lico_profiles")
+    src_lico = os.path.join(BASE_DIR, "data/lico_profiles")
+    dst_lico = os.path.join(DATA_DIR, "data/lico_profiles")
     if os.path.isdir(src_lico) and not os.path.exists(dst_lico):
         shutil.copytree(src_lico, dst_lico)
 
@@ -534,10 +534,11 @@ class PitWallHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
         else:
-            with open(os.path.join(BASE_DIR, "pitwall.html"), "rb") as f:
+            with open(os.path.join(BASE_DIR, "pitwall/static/pitwall.html"), "rb") as f:
                 raw = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)

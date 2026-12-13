@@ -1,0 +1,19 @@
+{
+  "spa_992cup_endurance_dry": {
+    "profile_id": "spa_992cup_endurance_dry",
+    "label": "Porsche 992 GT3 Cup \u2014 Spa [Endurance Baseline | Dry]",
+    "car_name": "Porsche 992 GT3 Cup",
+    "track_name": "Spa",
+    "setup_name": "Endurance Baseline",
+    "track_condition": "Dry",
+    "rolling_decel": 0.34622,
+    "drag_coeff": 0.0005628,
+    "requested_max_lico_l": 1.5,
+    "max_lico_target_l": 1.4999,
+    "curve_points": 31,
+    "fastest_time_s": 139.15,
+    "base_fuel_burn_l": 3.6336,
+    "source_ibt": "porsche9922cup_spa 2024 combined 2026-11-28 20-53-35.ibt",
+    "created_at": "2026-12-10 21:28"
+  }
+}

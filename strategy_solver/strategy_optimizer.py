@@ -2,8 +2,8 @@ import math
 from dataclasses import dataclass, field
 from typing import List, Optional
 import numpy as np
-from pace_model import PaceModel
-from driver_roster import (
+from strategy_solver.pace_model import PaceModel
+from config.driver_roster import (
     DriverEntry,
     select_driver_for_stint,
     summarize_driver_times,

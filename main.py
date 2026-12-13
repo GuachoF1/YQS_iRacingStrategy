@@ -1,12 +1,12 @@
 import os
 import pickle
-from config import ACTIVE_PROFILE
-from ibt_parser import extract_fastest_lap_from_ibt
-from physics_sim import optimize_equimarginal_lico
-from pace_model import PaceModel
-from driver_roster import hydrate_roster_from_json
-from strategy_optimizer import evaluate_endurance_strategies
-from visualizer import (
+from config.settings import ACTIVE_PROFILE
+from telemetry.ibt_parser import extract_fastest_lap_from_ibt
+from strategy_solver.physics_sim import optimize_equimarginal_lico
+from strategy_solver.pace_model import PaceModel
+from config.driver_roster import hydrate_roster_from_json
+from strategy_solver.strategy_optimizer import evaluate_endurance_strategies
+from pitwall.visualizer import (
     plot_validation_charts,
     plot_strategy_comparison,
 )

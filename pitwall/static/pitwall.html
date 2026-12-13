@@ -16,6 +16,7 @@
   .panel { display: none; }
   .panel.active { display: block; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start; }
+  .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
           padding: 16px; margin-bottom: 18px; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
@@ -72,62 +73,65 @@
 
 <div class="container">
   <div id="tab1" class="panel active">
-    <div class="summary-strip" id="deltaStrip">Loading strategies...</div>
-    <div class="grid-2">
+    <div class="summary-strip" id="deltaStrip"></div>
+
+    <div class="grid-equal">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>Baseline Plan (Reference)</strong>
+          <b>Compare Plan A (Reference)</b>
           <div style="display:flex; gap:6px; align-items:center;">
-            <select id="selLeft" onchange="renderLeft()"></select>
-            <button id="btnFavBaseline" class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteBaseline()">⭐ Set Favourite</button>
+            <select id="selLeft" onchange="renderComparisonSide('left')"></select>
+            <button class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteFromSelect('selLeft')">⭐ Fav</button>
           </div>
         </div>
         <div id="metaLeft" style="font-size:13px; margin-top:8px; color:#495057;"></div>
-        <table>
-          <thead>
-            <tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
-          </thead>
-          <tbody id="bodyLeft"></tbody>
-        </table>
+        <table><thead><tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr></thead><tbody id="bodyLeft"></tbody></table>
         <div id="drvSummaryLeft" style="margin-top:12px; font-size:12.5px;"></div>
       </div>
-
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <strong>Interactive "What-If" Stint Sandbox</strong>
-          <div>
-            <select id="selRight" onchange="loadSandboxFromBaseline()"></select>
-            <button class="btn btn-sm" onclick="addSandboxStint()">+ Stint</button>
-            <button class="btn btn-sm btn-red" onclick="removeSandboxStint()">- Stint</button>
-            <button class="btn btn-green" onclick="recalcSandbox()">Recalculate Plan</button>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <b>Compare Plan B (Challenger)</b>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="selCompB" onchange="renderComparisonSide('right')"></select>
+            <button class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteFromSelect('selCompB')">⭐ Fav</button>
           </div>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid #eee;">
-          <div style="display:flex; align-items:center; gap:4px;">
-            <select id="selSaved" style="width:160px;"></select>
-            <button class="btn btn-sm" onclick="loadSavedStrategy()">Load</button>
-            <button id="btnFavSaved" class="btn btn-sm" style="background:#ffc107; color:#1a1d20;" onclick="setFavoriteSaved()">⭐ Fav</button>
-            <button class="btn btn-sm btn-red" onclick="deleteSavedStrategy()">Del</button>
-          </div>
-          <div style="display:flex; align-items:center; gap:4px;">
-            <input type="text" id="saveName" placeholder="Strategy Name" style="width:130px;">
-            <button class="btn btn-sm btn-green" onclick="saveCurrentSandbox()">Save Sandbox</button>
-          </div>
+        <div id="metaCompB" style="font-size:13px; margin-top:8px; color:#495057;"></div>
+        <table><thead><tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr></thead><tbody id="bodyCompB"></tbody></table>
+        <div id="drvSummaryCompB" style="margin-top:12px; font-size:12.5px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="btn btn-sm" id="btnToggleEditor" onclick="toggleManualEditor()">▸ Show Editor</button>
+          <b>Interactive "What-If" Stint Sandbox (Manual Editor)</b>
+        </div>
+        <span style="font-size:12px; color:#6c757d;">Edit stints, drivers, fuel loads &amp; tire changes</span>
+      </div>
+      <div id="manualEditorBody" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid #eee;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <select id="selRight" style="min-width:210px;"></select>
+          <button class="btn btn-sm" onclick="loadSandboxFromSource()">Load into Editor</button>
+          <button class="btn btn-sm btn-red" onclick="deleteSelectedSaved()">Del Saved</button>
+          <span style="color:#ccc;">|</span>
+          <button class="btn btn-sm" onclick="addSandboxStint()">+ Stint</button>
+          <button class="btn btn-sm btn-red" onclick="removeSandboxStint()">- Stint</button>
+          <button class="btn btn-green" onclick="recalcSandbox()">Recalculate Plan</button>
+          <span style="color:#ccc;">|</span>
+          <input type="text" id="saveName" placeholder="New Strategy Name" style="width:150px;">
+          <button class="btn btn-sm btn-green" onclick="saveCurrentSandbox()">Save Sandbox</button>
         </div>
         <div id="metaRight" style="font-size:13px; margin-top:8px; color:#0f5132; font-weight:600;"></div>
-        <table>
-          <thead>
-            <tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr>
-          </thead>
-          <tbody id="bodyRight"></tbody>
-        </table>
+        <table><thead><tr><th>Stint</th><th>Driver</th><th>Start Fuel (L)</th><th>Laps</th><th>Fuel / Lap</th><th>Pit Fuel</th><th>Tires</th></tr></thead><tbody id="bodyRight"></tbody></table>
         <div id="drvSummaryRight" style="margin-top:12px; font-size:12.5px;"></div>
       </div>
     </div>
 
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <strong id="deltaChartTitle">Lap-by-Lap Cumulative Delta vs. #1 Optimal Avg Race Pace</strong>
+        <strong id="deltaChartTitle">
         <div style="display:flex; align-items:center; gap:14px; font-size:12px; color:#495057;">
           <label style="cursor:pointer; font-weight:600; color:#111;">
             <input type="checkbox" id="chkShowWhatIf" checked onchange="renderStrategyDeltaChart()"> Plot What-If Sandbox
@@ -237,7 +241,9 @@ let DATA = null;
 let SANDBOX_STINTS = [];
 let CURRENT_CUSTOM = null;
 let SAVED_STRATS = {};
-let FAVORITE_REF = null;
+let SAVED_SIM_CACHE = {};
+let COMP_PLAN_A = null;
+let COMP_PLAN_B = null;
 let EXPANDED_STINTS = new Set();
 
 async function init() {
@@ -247,12 +253,11 @@ async function init() {
   DATA = await res.json();
   applyRolePermissions();
   await refreshSavedList();
-  populateSelectors();
-  renderLeft();
-  loadSandboxFromBaseline();
+  populateSelectors(true);
+  await loadSandboxFromSource();
+  await renderComparisonBoth();
   renderRosterAndEvent();
   renderLicoLab();
-  refreshSavedList();
 }
 
 function applyRolePermissions() {
@@ -265,243 +270,243 @@ function applyRolePermissions() {
   }
   if (!perms.delete) {
     document.querySelectorAll("button").forEach(btn => {
-      if (btn.textContent.trim().toLowerCase() === "del") {
-        btn.disabled = true;
-        btn.style.opacity = "0.4";
-        btn.style.cursor = "not-allowed";
-        btn.title = `Role '${role}' cannot delete items`;
+      if (btn.textContent.trim().toLowerCase().startsWith("del")) {
+        btn.disabled = true; btn.style.opacity = "0.4"; btn.style.cursor = "not-allowed";
       }
     });
   }
   if (!perms.edit_roster) {
     document.querySelectorAll("#tab2 button, #tab2 input, #tab2 select").forEach(el => {
-      if (el.id !== "eventSelect") {
-        el.disabled = true;
-        el.style.opacity = "0.55";
-        el.title = `Role '${role}' cannot edit roster or event config`;
-      }
+      if (el.id !== "eventSelect") { el.disabled = true; el.style.opacity = "0.55"; }
     });
   }
 }
+
 async function refreshSavedList() {
   const res = await fetch("/api/list_saved");
   SAVED_STRATS = await res.json();
-  const fav = getActiveFavorite();
-  const sel = document.getElementById("selSaved");
-  sel.innerHTML = Object.keys(SAVED_STRATS).length
-    ? ""
-    : "<option disabled selected>No saved plans</option>";
-  Object.keys(SAVED_STRATS).sort().forEach(name => {
-    const prefix = (fav && fav.source === "saved" && fav.name === name) ? "⭐ " : "";
-    sel.add(new Option(prefix + name, name));
-  });
-  await syncFavoriteReference();
+  SAVED_SIM_CACHE = {};
 }
 
 async function saveCurrentSandbox() {
   const name = document.getElementById("saveName").value.trim();
-  if (!name) { alert("Enter a name to save the strategy."); return; }
+  if (!name) { alert("Enter a name to save."); return; }
   const res = await fetch("/api/save_custom_strategy", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
+    method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({name: name, stints: SANDBOX_STINTS})
   });
   const out = await res.json();
-  if (!res.ok || !out.ok) {
-    alert("Save failed: " + (out.error || "Unknown error"));
-    return;
-  }
+  if (!res.ok || !out.ok) { alert("Save failed: " + (out.error || "Error")); return; }
   document.getElementById("saveName").value = "";
+  const pA = document.getElementById("selLeft").value;
+  const pB = document.getElementById("selCompB").value;
   await refreshSavedList();
-  document.getElementById("selSaved").value = name;
+  populateSelectors(false, pA, pB, "saved:" + name);
 }
 
-function loadSavedStrategy() {
-  const name = document.getElementById("selSaved").value;
-  if (!name || !SAVED_STRATS[name]) return;
-  SANDBOX_STINTS = JSON.parse(JSON.stringify(SAVED_STRATS[name]));
-  recalcSandbox();
-}
-
-async function deleteSavedStrategy() {
-  const name = document.getElementById("selSaved").value;
-  if (!name || !SAVED_STRATS[name]) return;
-  if (!confirm(`Delete saved strategy "${name}"?`)) return;
+async function deleteSelectedSaved() {
+  const val = document.getElementById("selRight").value || "";
+  if (!val.startsWith("saved:")) { alert("Select a [Saved] strategy in the editor dropdown."); return; }
+  const name = val.slice(6);
+  if (!SAVED_STRATS[name] || !confirm(`Delete "${name}"?`)) return;
   await fetch("/api/delete_custom_strategy", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
+    method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({name: name})
   });
   await refreshSavedList();
+  populateSelectors(false);
+  await renderComparisonBoth();
 }
 
-
+function toggleManualEditor() {
+  const body = document.getElementById("manualEditorBody");
+  const btn = document.getElementById("btnToggleEditor");
+  const open = body.style.display === "none";
+  body.style.display = open ? "block" : "none";
+  btn.textContent = open ? "▾ Hide Editor" : "▸ Show Editor";
+}
 
 function showTab(n) {
-  document.getElementById("tab1").classList.toggle("active", n === 1);
-  document.getElementById("tab2").classList.toggle("active", n === 2);
-  document.getElementById("tab3").classList.toggle("active", n === 3);
-  document.getElementById("tabBtn1").classList.toggle("active", n === 1);
-  document.getElementById("tabBtn2").classList.toggle("active", n === 2);
-  document.getElementById("tabBtn3").classList.toggle("active", n === 3);
+  [1, 2, 3].forEach(i => {
+    document.getElementById("tab" + i).classList.toggle("active", n === i);
+    document.getElementById("tabBtn" + i).classList.toggle("active", n === i);
+  });
 }
 
 function getActiveFavorite() {
-  const activeKey = DATA?.events_cfg?.active_event_key;
-  return DATA?.events_cfg?.events?.[activeKey]?.favorite_strategy || null;
+  const k = DATA?.events_cfg?.active_event_key;
+  return DATA?.events_cfg?.events?.[k]?.favorite_strategy || null;
 }
 
 function updateFavoriteBanner() {
   const fav = getActiveFavorite();
   const el = document.getElementById("favBanner");
   if (!el) return;
-  if (fav && fav.name) {
-    el.style.display = "inline-block";
-    el.textContent = "⭐ Race Favourite: " + fav.name;
-  } else {
-    el.style.display = "none";
-  }
+  el.style.display = (fav && fav.name) ? "inline-block" : "none";
+  if (fav && fav.name) el.textContent = "⭐ Race Favourite: " + fav.name;
 }
 
 async function saveFavoriteChoice(source, name) {
   if (!name) return;
   const res = await fetch("/api/set_favorite", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
+    method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({source, name})
   });
   const out = await res.json();
   if (!res.ok || !out.ok) { alert(out.error || "Could not set favourite"); return; }
-  const activeKey = DATA.events_cfg.active_event_key;
-  DATA.events_cfg.events[activeKey].favorite_strategy = out.favorite_strategy;
-  await syncFavoriteReference();
-  populateSelectors();
-  await refreshSavedList();
+  DATA.events_cfg.events[DATA.events_cfg.active_event_key].favorite_strategy = out.favorite_strategy;
+  populateSelectors(false, document.getElementById("selLeft").value, document.getElementById("selCompB").value, document.getElementById("selRight").value);
 }
 
-function setFavoriteBaseline() {
-  const idx = parseInt(document.getElementById("selLeft").value, 10);
-  const s = DATA.strategies[idx];
-  if (s) saveFavoriteChoice("baseline", s.name);
-}
-
-function setFavoriteSaved() {
-  const name = document.getElementById("selSaved").value;
-  if (name && SAVED_STRATS[name]) saveFavoriteChoice("saved", name);
-}
-
-async function syncFavoriteReference() {
-  const fav = getActiveFavorite();
-  FAVORITE_REF = null;
-  if (!fav || !fav.name) return;
-  if (fav.source === "baseline") {
-    FAVORITE_REF = DATA.strategies.find(s => s.name === fav.name) || null;
-  } else if (fav.source === "saved" && SAVED_STRATS[fav.name]) {
-    const res = await fetch("/api/simulate_custom", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({stints: SAVED_STRATS[fav.name]})
-    });
-    const out = await res.json();
-    if (out.ok && out.strategy) {
-      out.strategy.name = fav.name;
-      FAVORITE_REF = out.strategy;
-    }
+function setFavoriteFromSelect(selectId) {
+  const val = document.getElementById(selectId)?.value || "";
+  if (val.startsWith("base:")) {
+    const s = DATA.strategies[parseInt(val.slice(5), 10)];
+    if (s) saveFavoriteChoice("baseline", s.name);
+  } else if (val.startsWith("saved:")) {
+    const name = val.slice(6);
+    if (name && SAVED_STRATS[name]) saveFavoriteChoice("saved", name);
+  } else {
+    alert("Save the What-If Sandbox first before setting it as Race Favourite.");
   }
 }
 
-function populateSelectors() {
-  const activeKey = DATA.events_cfg.active_event_key;
-  document.getElementById("eventBanner").textContent =
-    "— " + DATA.events_cfg.events[activeKey].name;
-  updateFavoriteBanner();
+function buildStrategyOptions(includeSandbox = false) {
   const fav = getActiveFavorite();
-  const sL = document.getElementById("selLeft");
-  const sR = document.getElementById("selRight");
-  sL.innerHTML = "";
-  sR.innerHTML = "";
-  let defaultLeftIdx = 0;
+  const opts = [];
   DATA.strategies.forEach((s, i) => {
     const isFav = fav && fav.source === "baseline" && fav.name === s.name;
-    if (isFav) defaultLeftIdx = i;
-    const lbl = (isFav ? "⭐ " : "") + "#" + s.rank + " " + s.name + " (" + s.total_laps + "L)";
-    sL.add(new Option(lbl, i));
-    sR.add(new Option("Load: " + lbl, i));
+    opts.push({ value: `base:${i}`, label: `${isFav ? "⭐ " : ""}#${s.rank} ${s.name} (${s.total_laps}L)` });
   });
-  sL.value = defaultLeftIdx;
-  sR.value = defaultLeftIdx === 0 ? (DATA.strategies.length > 1 ? 1 : 0) : 0;
-  updateDeltaBanner();
+  Object.keys(SAVED_STRATS).sort().forEach(name => {
+    const isFav = fav && fav.source === "saved" && fav.name === name;
+    opts.push({ value: `saved:${name}`, label: `${isFav ? "⭐ " : ""}[Saved] ${name}` });
+  });
+  if (includeSandbox) opts.push({ value: "sandbox", label: "★ Current What-If Sandbox" });
+  return opts;
+}
+
+function populateSelectors(useDefaults = true, keepA = null, keepB = null, keepEd = null) {
+  const activeKey = DATA.events_cfg.active_event_key;
+  document.getElementById("eventBanner").textContent = "— " + DATA.events_cfg.events[activeKey].name;
+  updateFavoriteBanner();
+  const fav = getActiveFavorite();
+  const sA = document.getElementById("selLeft"), sB = document.getElementById("selCompB"), sR = document.getElementById("selRight");
+  const compOpts = buildStrategyOptions(true), edOpts = buildStrategyOptions(false);
+  [sA, sB].forEach(sel => { sel.innerHTML = ""; compOpts.forEach(o => sel.add(new Option(o.label, o.value))); });
+  sR.innerHTML = ""; edOpts.forEach(o => sR.add(new Option(o.label, o.value)));
+  let defA = "base:0";
+  if (fav && fav.name) {
+    if (fav.source === "baseline") { const idx = DATA.strategies.findIndex(s => s.name === fav.name); if (idx >= 0) defA = `base:${idx}`; }
+    else if (fav.source === "saved" && SAVED_STRATS[fav.name]) defA = `saved:${fav.name}`;
+  }
+  const defB = defA === "base:0" ? (DATA.strategies.length > 1 ? "base:1" : "base:0") : "base:0";
+  sA.value = (!useDefaults && keepA && compOpts.some(o => o.value === keepA)) ? keepA : defA;
+  sB.value = (!useDefaults && keepB && compOpts.some(o => o.value === keepB)) ? keepB : defB;
+  sR.value = (!useDefaults && keepEd && edOpts.some(o => o.value === keepEd)) ? keepEd : defA;
 }
 
 function renderDriverSummary(list) {
   if (!list || !list.length) return "";
-  return "<strong>Driver Drive-Time Breakdown:</strong> " + list.map(d =>
-    `${d.name}: ${(d.driven_s / 3600).toFixed(2)}h (${d.share_pct}%) ` +
-    `${d.fair_share_ok ? "✅" : "⚠️"}`
+  const B1 = "<" + "strong>", B2 = "</" + "strong>";
+  return B1 + "Driver Drive-Time Breakdown:" + B2 + " " + list.map(d =>
+    `${d.name}: ${(d.driven_s / 3600).toFixed(2)}h (${d.share_pct}%) ${d.fair_share_ok ? "✅" : "⚠️"}`
   ).join(" | ");
 }
 
 function toggleStintDetail(stintNum) {
   if (EXPANDED_STINTS.has(stintNum)) EXPANDED_STINTS.delete(stintNum);
   else EXPANDED_STINTS.add(stintNum);
-  renderLeft();
+  renderComparisonBoth();
   renderSandboxTable();
 }
 
-function renderStintDetailDrawer(st) {
+function createDetailRowElement(st) {
   const isFirst = st.stint_number === 1;
   const tireSpan = (st.tire_age_start != null) ? `${st.tire_age_start}L → ${st.tire_age_end}L` : "-";
   const fuelEndTxt = (st.fuel_end_l != null) ? `${st.fuel_end_l.toFixed(1)}L (res ${DATA.reserve_fuel_l.toFixed(1)}L)` : "-";
   const saveTxt = (st.fuel_save_l != null) ? `${st.fuel_save_l.toFixed(3)} L/lap` : "0.000 L/lap";
   const pitTxt = isFirst ? "Race Start (0.0s)" : `${st.pit_loss_s != null ? st.pit_loss_s.toFixed(1) + "s loss" : "-"}`;
-  return `
-    <tr class="detail-row">
-      <td colspan="7">
-        <div class="detail-grid">
-          <div><strong>Clock Window:</strong> ${st.window || "-"}</div>
-          <div><strong>Avg Clean Lap:</strong> ${st.lap_time || "-"}</div>
-          <div><strong>Tire Age:</strong> ${tireSpan}</div>
-          <div><strong>Fuel at Box:</strong> ${fuelEndTxt}</div>
-          <div><strong>LiCo Target:</strong> ${saveTxt}</div>
-          <div><strong>Pit Stop Loss:</strong> ${pitTxt}</div>
-        </div>
-      </td>
-    </tr>`;
+  const tr = document.createElement("tr"); tr.className = "detail-row";
+  const td = document.createElement("td"); td.colSpan = 7;
+  const grid = document.createElement("div"); grid.className = "detail-grid";
+  [["Clock Window:", st.window || "-"], ["Avg Clean Lap:", st.lap_time || "-"], ["Tire Age:", tireSpan],
+   ["Fuel at Box:", fuelEndTxt], ["LiCo Target:", saveTxt], ["Pit Stop Loss:", pitTxt]].forEach(([lbl, val]) => {
+    const div = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = lbl + " ";
+    div.appendChild(b); div.appendChild(document.createTextNode(val));
+    grid.appendChild(div);
+  });
+  td.appendChild(grid); tr.appendChild(td);
+  return tr;
 }
 
-function renderLeft() {
-  const idx = parseInt(document.getElementById("selLeft").value, 10);
-  const s = DATA.strategies[idx];
-  document.getElementById("metaLeft").textContent =
-    `Total: ${s.total_laps} Laps in ${s.total_time} | ` +
-    `Stops: ${s.pit_stops} | Tire Sets: ${s.tire_changes}`;
-  document.getElementById("bodyLeft").innerHTML = s.stints.map(st => {
+async function resolveStrategyByKey(key) {
+  if (!key) return DATA.strategies[0] || null;
+  if (key === "sandbox") return CURRENT_CUSTOM;
+  if (key.startsWith("base:")) return DATA.strategies[parseInt(key.slice(5), 10)] || DATA.strategies[0] || null;
+  if (key.startsWith("saved:")) {
+    const name = key.slice(6);
+    if (SAVED_SIM_CACHE[name]) return SAVED_SIM_CACHE[name];
+    if (!SAVED_STRATS[name]) return null;
+    const res = await fetch("/api/simulate_custom", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({stints: SAVED_STRATS[name]})
+    });
+    const out = await res.json();
+    if (out.ok && out.strategy) { out.strategy.name = name; SAVED_SIM_CACHE[name] = out.strategy; return out.strategy; }
+  }
+  return null;
+}
+
+function renderReadOnlyStrategyTable(stObj, metaId, bodyId, summaryId) {
+  const tbody = document.getElementById(bodyId); tbody.innerHTML = "";
+  if (!stObj) { document.getElementById(metaId).textContent = "No strategy loaded."; document.getElementById(summaryId).innerHTML = ""; return; }
+  document.getElementById(metaId).textContent = `Total: ${stObj.total_laps} Laps in ${stObj.total_time} | Stops: ${stObj.pit_stops} | Tire Sets: ${stObj.tire_changes}`;
+  stObj.stints.forEach(st => {
     const isOpen = EXPANDED_STINTS.has(st.stint_number);
-    return `
-    <tr>
-      <td><span class="stint-toggle" onclick="toggleStintDetail(${st.stint_number})" title="Expand stint details">${isOpen ? "▾" : "▸"} <strong>S${st.stint_number}</strong></span></td>
-      <td><strong>${st.driver_name}</strong></td>
-      <td>${Number(st.start_fuel_l).toFixed(1)} L</td>
-      <td>${st.laps}L</td>
-      <td><strong>${st.burn_per_lap.toFixed(3)} L/lap</strong></td>
-      <td>${st.pit_fuel || "-"}</td>
-      <td>${st.stint_number === 1 ? "Start" : (st.change_tires ? "NEW" : "KEEP")}</td>
-    </tr>${isOpen ? renderStintDetailDrawer(st) : ""}`;
-  }).join("");
-  document.getElementById("drvSummaryLeft").innerHTML =
-    renderDriverSummary(s.driver_summary);
-  updateDeltaBanner();
-  renderStrategyDeltaChart();
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    const span = document.createElement("span"); span.className = "stint-toggle"; span.onclick = () => toggleStintDetail(st.stint_number);
+    span.textContent = `${isOpen ? "▾" : "▸"} S${st.stint_number}`; span.style.fontWeight = "700";
+    td1.appendChild(span); tr.appendChild(td1);
+    [{ text: st.driver_name, bold: true }, { text: `${Number(st.start_fuel_l).toFixed(1)} L`, bold: false },
+     { text: `${st.laps}L`, bold: false }, { text: `${Number(st.burn_per_lap).toFixed(3)} L/lap`, bold: true },
+     { text: st.pit_fuel || "-", bold: false }, { text: st.stint_number === 1 ? "Start" : (st.change_tires ? "NEW" : "KEEP"), bold: false }
+    ].forEach(c => {
+      const td = document.createElement("td");
+      if (c.bold) { const b = document.createElement("b"); b.textContent = c.text; td.appendChild(b); }
+      else td.textContent = c.text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+    if (isOpen) tbody.appendChild(createDetailRowElement(st));
+  });
+  document.getElementById(summaryId).innerHTML = renderDriverSummary(stObj.driver_summary);
 }
 
-function loadSandboxFromBaseline() {
-  const idx = parseInt(document.getElementById("selRight").value, 10);
-  const base = JSON.parse(JSON.stringify(DATA.strategies[idx]));
-  SANDBOX_STINTS = base.stints;
-  CURRENT_CUSTOM = base;
+async function renderComparisonSide(side) {
+  if (side === "left") { COMP_PLAN_A = await resolveStrategyByKey(document.getElementById("selLeft").value); renderReadOnlyStrategyTable(COMP_PLAN_A, "metaLeft", "bodyLeft", "drvSummaryLeft"); }
+  else { COMP_PLAN_B = await resolveStrategyByKey(document.getElementById("selCompB").value); renderReadOnlyStrategyTable(COMP_PLAN_B, "metaCompB", "bodyCompB", "drvSummaryCompB"); }
+  updateDeltaBanner(); renderStrategyDeltaChart();
+}
+
+async function renderComparisonBoth() {
+  COMP_PLAN_A = await resolveStrategyByKey(document.getElementById("selLeft").value);
+  COMP_PLAN_B = await resolveStrategyByKey(document.getElementById("selCompB").value);
+  renderReadOnlyStrategyTable(COMP_PLAN_A, "metaLeft", "bodyLeft", "drvSummaryLeft");
+  renderReadOnlyStrategyTable(COMP_PLAN_B, "metaCompB", "bodyCompB", "drvSummaryCompB");
+  updateDeltaBanner(); renderStrategyDeltaChart();
+}
+
+async function loadSandboxFromSource() {
+  const src = await resolveStrategyByKey(document.getElementById("selRight").value);
+  if (!src) return;
+  const copy = JSON.parse(JSON.stringify(src));
+  SANDBOX_STINTS = copy.stints; CURRENT_CUSTOM = copy;
   renderSandboxTable();
-  updateDeltaBanner();
-  renderStrategyDeltaChart();
+  if (document.getElementById("selLeft").value === "sandbox" || document.getElementById("selCompB").value === "sandbox") await renderComparisonBoth();
+  else renderStrategyDeltaChart();
 }
 
 function calcDerivedBurn(st) {
@@ -576,12 +581,19 @@ function renderSandboxTable() {
   document.getElementById("drvSummaryRight").innerHTML =
     renderDriverSummary(s.driver_summary);
 }
+let LIVE_SIM_TIMER = null;
+function scheduleLiveSandboxUpdate() {
+  clearTimeout(LIVE_SIM_TIMER);
+  LIVE_SIM_TIMER = setTimeout(() => recalcSandbox(true), 180);
+}
+
 function updateStartFuel(idx, val) {
   const parsed = parseFloat(val);
   const clamped = Math.min(DATA.tank_capacity_l, Math.max(5, isNaN(parsed) ? DATA.tank_capacity_l : parsed));
   SANDBOX_STINTS[idx].start_fuel_l = Math.round(clamped * 10) / 10;
   setCellPin(idx, "fuel");
   renderSandboxTable();
+  scheduleLiveSandboxUpdate();
 }
 
 function adjFuel(idx, delta) {
@@ -594,6 +606,7 @@ function updateLaps(idx, val) {
   SANDBOX_STINTS[idx].laps = Math.max(1, isNaN(parsed) ? 1 : parsed);
   setCellPin(idx, "laps");
   renderSandboxTable();
+  scheduleLiveSandboxUpdate();
 }
 
 function adjLaps(idx, delta) {
@@ -612,46 +625,48 @@ function addSandboxStint() {
     change_tires: true
   });
   renderSandboxTable();
+  scheduleLiveSandboxUpdate();
 }
 
 function removeSandboxStint() {
   if (SANDBOX_STINTS.length > 1) {
     SANDBOX_STINTS.pop();
     renderSandboxTable();
+    scheduleLiveSandboxUpdate();
   }
 }
 
-async function recalcSandbox() {
+async function recalcSandbox(silent = false) {
   const res = await fetch("/api/simulate_custom", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({stints: SANDBOX_STINTS})
   });
   const out = await res.json();
-  if (!out.ok) { alert(out.error); return; }
+  if (!out.ok) {
+    if (!silent) alert(out.error);
+    else document.getElementById("metaRight").textContent = "⚠️ " + out.error;
+    return;
+  }
   CURRENT_CUSTOM = out.strategy;
   SANDBOX_STINTS = out.strategy.stints;
   renderSandboxTable();
-  updateDeltaBanner();
-  renderStrategyDeltaChart();
+  if (document.getElementById("selLeft").value === "sandbox" || document.getElementById("selCompB").value === "sandbox") await renderComparisonBoth();
+  else renderStrategyDeltaChart();
 }
 
+
 function updateDeltaBanner() {
-  if (!CURRENT_CUSTOM) return;
-  const fav = getActiveFavorite();
-  const ref = FAVORITE_REF || DATA.strategies[0];
-  if (!ref) return;
-  const refLabel = FAVORITE_REF ? `⭐ Favourite (${ref.name})` : `#1 Fastest (${ref.name})`;
-  const right = CURRENT_CUSTOM;
-  const lapDiff = right.total_laps - ref.total_laps;
-  const timeDiff = right.total_time_s - ref.total_time_s;
+  if (!COMP_PLAN_A || !COMP_PLAN_B) return;
+  const B1 = "<" + "strong>", B2 = "</" + "strong>";
+  const nameA = document.getElementById("selLeft").selectedOptions[0]?.text || COMP_PLAN_A.name;
+  const nameB = document.getElementById("selCompB").selectedOptions[0]?.text || COMP_PLAN_B.name;
+  const lapDiff = COMP_PLAN_B.total_laps - COMP_PLAN_A.total_laps;
+  const timeDiff = COMP_PLAN_B.total_time_s - COMP_PLAN_A.total_time_s;
   const msg = lapDiff !== 0
-    ? `Sandbox completes <strong>${Math.abs(lapDiff)} ` +
-      `${lapDiff > 0 ? "MORE" : "FEWER"} lap(s)</strong> than ${refLabel}`
-    : `Sandbox is <strong>${Math.abs(timeDiff).toFixed(1)}s ` +
-      `${timeDiff <= 0 ? "FASTER" : "SLOWER"}</strong> than ${refLabel}`;
-  document.getElementById("deltaStrip").innerHTML =
-    `<span><strong>Head-to-Head Comparison:</strong> ${msg}</span>`;
+    ? `${B1}${nameB}${B2} completes ${B1}${Math.abs(lapDiff)} ${lapDiff > 0 ? "MORE" : "FEWER"} lap(s)${B2} than ${B1}${nameA}${B2}`
+    : `${B1}${nameB}${B2} is ${B1}${Math.abs(timeDiff).toFixed(1)}s ${timeDiff <= 0 ? "FASTER" : "SLOWER"}${B2} than ${B1}${nameA}${B2}`;
+  document.getElementById("deltaStrip").innerHTML = `<span>${B1}Head-to-Head Comparison:${B2} ${msg}</span>`;
 }
 
 const STRAT_COLORS = ["#2ca02c", "#1f77b4", "#ff7f0e", "#9467bd", "#17becf", "#e377c2", "#8c564b", "#7f7f7f"];
@@ -666,17 +681,44 @@ function renderStrategyDeltaChart() {
       `Lap-by-Lap Cumulative Delta vs. #1 Optimal Avg Race Pace (${best.ref_avg_lap_s.toFixed(3)}s/lap)`;
   }
 
-  const traces = DATA.strategies.slice(0, 8).map((s, idx) => ({
-    x: s.lap_delta_trace?.laps || [],
-    y: s.lap_delta_trace?.deltas || [],
-    mode: "lines",
-    name: `#${s.rank} ${s.name} (${s.total_laps}L)`,
-    line: { color: STRAT_COLORS[idx % STRAT_COLORS.length], width: idx === 0 ? 3 : 1.7 },
-    visible: idx < 4 ? true : "legendonly"
-  }));
+  const fav = getActiveFavorite();
+  const favName = fav?.name || "";
+  const visibleNames = new Set([COMP_PLAN_A?.name, COMP_PLAN_B?.name, favName].filter(Boolean));
+  const sigOf = (st) => (st?.lap_delta_trace?.deltas) ? `${st.total_laps}|${st.total_time_s}|${st.lap_delta_trace.deltas.join(",")}` : "";
+  const visibleSigs = new Set([sigOf(COMP_PLAN_A), sigOf(COMP_PLAN_B)].filter(Boolean));
+
+  const traces = DATA.strategies.slice(0, 8).map((s, idx) => {
+    const isVis = visibleNames.has(s.name);
+    if (isVis) visibleSigs.add(sigOf(s));
+    return {
+      x: s.lap_delta_trace?.laps || [],
+      y: s.lap_delta_trace?.deltas || [],
+      mode: "lines",
+      name: `#${s.rank} ${s.name} (${s.total_laps}L)`,
+      line: { color: STRAT_COLORS[idx % STRAT_COLORS.length], width: isVis ? 2.6 : 1.5 },
+      visible: isVis ? true : "legendonly"
+    };
+  });
+
+  const plottedNames = new Set(DATA.strategies.slice(0, 8).map(s => s.name));
+  [COMP_PLAN_A, COMP_PLAN_B].forEach((plan, i) => {
+    if (plan && plan.lap_delta_trace && !plottedNames.has(plan.name)) {
+      plottedNames.add(plan.name);
+      visibleSigs.add(sigOf(plan));
+      traces.push({
+        x: plan.lap_delta_trace.laps,
+        y: plan.lap_delta_trace.deltas,
+        mode: "lines",
+        name: `${i === 0 ? "Plan A" : "Plan B"}: ${plan.name} (${plan.total_laps}L)`,
+        line: { color: i === 0 ? "#0d6efd" : "#d63384", width: 2.6 },
+        visible: true
+      });
+    }
+  });
 
   const showWhatIf = document.getElementById("chkShowWhatIf")?.checked ?? true;
-  if (showWhatIf && CURRENT_CUSTOM && CURRENT_CUSTOM.lap_delta_trace) {
+  const customSig = sigOf(CURRENT_CUSTOM);
+  if (showWhatIf && CURRENT_CUSTOM && CURRENT_CUSTOM.lap_delta_trace && customSig && !visibleSigs.has(customSig)) {
     const deltaTxt = CURRENT_CUSTOM.lap_diff_to_best !== 0
       ? `${CURRENT_CUSTOM.lap_diff_to_best > 0 ? "+" : ""}${CURRENT_CUSTOM.lap_diff_to_best}L`
       : `${CURRENT_CUSTOM.delta_to_best_s >= 0 ? "+" : ""}${CURRENT_CUSTOM.delta_to_best_s.toFixed(1)}s`;
@@ -685,9 +727,11 @@ function renderStrategyDeltaChart() {
       y: CURRENT_CUSTOM.lap_delta_trace.deltas,
       mode: "lines",
       name: `★ What-If Sandbox (${CURRENT_CUSTOM.total_laps}L | ${deltaTxt})`,
-      line: { color: "#111111", width: 2.8, dash: "dash" }
+      line: { color: "#111111", width: 2.8, dash: "dash" },
+      visible: true
     });
   }
+
 
   Plotly.react(el, traces, {
     template: "plotly_white",
@@ -840,8 +884,8 @@ async function saveAndReoptimize() {
   });
   DATA = await res.json();
   populateSelectors();
-  renderLeft();
-  loadSandboxFromBaseline();
+  await loadSandboxFromSource();
+  await renderComparisonBoth();
   showTab(1);
 }
 

@@ -4,22 +4,22 @@
     "name": "Guacho",
     "role": "Veteran",
     "default_pace_delta_s": 0,
-    "default_max_consecutive_stints": 2,
-    "default_min_rest_stints": 1
+    "default_max_consecutive_stints": 1,
+    "default_min_rest_stints": 2
   },
   {
     "driver_id": 100002,
     "name": "Co-Veteran",
     "role": "Veteran",
     "default_pace_delta_s": 0.15,
-    "default_max_consecutive_stints": 2,
-    "default_min_rest_stints": 1
+    "default_max_consecutive_stints": 1,
+    "default_min_rest_stints": 2
   },
   {
     "driver_id": 100003,
     "name": "Rookie 1",
     "role": "Rookie",
-    "default_pace_delta_s": 0.65,
+    "default_pace_delta_s": 1.2,
     "default_max_consecutive_stints": 1,
     "default_min_rest_stints": 2
   },

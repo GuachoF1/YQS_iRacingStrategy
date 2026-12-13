@@ -6,12 +6,12 @@ import re
 import numpy as np
 from pathlib import Path
 
-from ibt_parser import extract_fastest_lap_from_ibt
-from physics_sim import optimize_equimarginal_lico
-from visualizer import plot_validation_charts
+from telemetry.ibt_parser import extract_fastest_lap_from_ibt
+from strategy_solver.physics_sim import optimize_equimarginal_lico
+from pitwall.visualizer import plot_validation_charts
 
-DATA_ROOT = Path(os.environ.get("PITWALL_DATA_DIR", Path(__file__).resolve().parent))
-LICO_PROFILES_DIR = DATA_ROOT / "lico_profiles"
+DATA_ROOT = Path(os.environ.get("PITWALL_DATA_DIR", Path(__file__).resolve().parent.parent))
+LICO_PROFILES_DIR = DATA_ROOT / "data/lico_profiles"
 LICO_INDEX_FILE = LICO_PROFILES_DIR / "index.json"
 
 

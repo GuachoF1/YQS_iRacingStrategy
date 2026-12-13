@@ -47,8 +47,8 @@
         }
       ],
       "favorite_strategy": {
-        "source": "baseline",
-        "name": "9-Stop | Push Final Splash | All New Tires"
+        "source": "saved",
+        "name": "Test"
       }
     },
     "daytona_24h_p217_lmp2": {

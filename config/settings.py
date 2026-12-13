@@ -2,9 +2,9 @@ import json
 import os
 from dataclasses import dataclass, field
 from typing import List, Optional
-from driver_roster import DriverEntry
+from config.driver_roster import DriverEntry
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.environ.get("PITWALL_DATA_DIR", BASE_DIR)
 
 
@@ -38,8 +38,8 @@ class CarTrackProfile:
 
 
 def load_active_profile(
-    events_path: str = os.path.join(DATA_DIR, "events_config.json"),
-    members_path: str = os.path.join(DATA_DIR, "team_members.json"),
+    events_path=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config/events_config.json"),
+        members_path: str = os.path.join(DATA_DIR, "config/team_members.json"),
 ) -> CarTrackProfile:
     with open(events_path, "r", encoding="utf-8") as f:
         ev_data = json.load(f)
